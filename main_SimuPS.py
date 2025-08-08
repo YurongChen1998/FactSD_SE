@@ -37,7 +37,7 @@ args = parser.parse_args()
 #----------------------- Data Configuration -----------------------#
 dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
 data_list = ['PS_ball_data (Pure)']
-noisy_type = 'Gaussian_Noisy_RHSI_30'
+noisy_type = 'Gaussian_Noisy_RHSI_20'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -51,11 +51,15 @@ for data_name in data_list:
 
     #-------------------------- Optimization --------------------------#
     if noisy_type in ['Gaussian_Noisy_RHSI_10', 'Noisy_RHSI_10']:
-        args.rank, args.lambda_R = 5, 0.002
+        args.rank, args.lambda_R = 3, 0.0002
     elif noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
-        args.rank, args.lambda_R = 13, 0.005
-    elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
+        args.rank, args.lambda_R = 3, 0.0005
+    elif noisy_type in ['Noisy_RHSI_30']:
         args.rank, args.lambda_R = 7, 0.002
+    elif noisy_type in ['Gaussian_Noisy_RHSI_30']:
+        args.rank, args.lambda_R = 5, 0.0005
+    elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
+        args.rank, args.lambda_R = 5, 0.0005
     else:
         print(15*'=', 'Check noise type', 15*'=')
     
