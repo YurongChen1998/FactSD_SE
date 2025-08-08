@@ -37,7 +37,7 @@ args = parser.parse_args()
 #----------------------- Data Configuration -----------------------#
 dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
 data_list = ['DC_data']
-noisy_type = 'Noisy_RHSI_10'
+noisy_type = 'Noisy_RHSI_20'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
