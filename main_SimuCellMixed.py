@@ -26,18 +26,18 @@ np.random.seed(1234)
 parser = argparse.ArgumentParser()
 parser.add_argument('--iter_num', default = 20,             help="Maximum number of iterations")
 parser.add_argument('--lambda_',  default = 0.01,           help="Facotr of the deep Low-rank regularization")
-parser.add_argument('--LR_iter',  default = 2200,           help="Training epochs of deep Low-rank networks")
-parser.add_argument('--R_iter',   default = 800,            help="Reduced Training epochs of deep Low-rank networks")
-parser.add_argument('--lambda_R', default = 0.001,          help="Factor of TV/SSTV regularization in DLD")
+parser.add_argument('--LR_iter',  default = 4000,           help="Training epochs of deep Low-rank networks")
+parser.add_argument('--R_iter',   default = 1200,           help="Reduced Training epochs of deep Low-rank networks")
+parser.add_argument('--lambda_R', default = 0.002,          help="Factor of TV/SSTV regularization in DLD")
 parser.add_argument('--num_C',    default = 64,             help="The number of channels in im_net")
-parser.add_argument('--rank',     default = 15,             help="Rank of hyperspectral images")
+parser.add_argument('--rank',     default = 8,              help="Rank of hyperspectral images")
 args = parser.parse_args()
 
 
 #----------------------- Data Configuration -----------------------#
 dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
 data_list = ['Cell_Layer10_mixed']
-noisy_type = 'Noisy_RHSI_1'
+noisy_type = 'Noisy_RHSI_6'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -48,18 +48,6 @@ for data_name in data_list:
     data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI'])
     noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type])
     print(torch.mean(data_truth), torch.mean(noisy_data))
-
-    #-------------------------- Optimization --------------------------#
-    if noisy_type in ['Noisy_RHSI_1']:
-        args.rank, args.lambda_R = 7, 0.001
-    elif noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
-        args.rank, args.lambda_R = 15, 0.005
-    elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
-        args.rank, args.lambda_R = 15, 0.01
-    elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
-        args.rank, args.lambda_R = 16, 0.02
-    else:
-        print(15*'=', 'Check noise type', 15*'=')
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
     if os.path.exists('./Results/model_weights.pth'):
