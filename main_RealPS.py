@@ -36,8 +36,8 @@ args = parser.parse_args()
 
 #----------------------- Data Configuration -----------------------#
 dataset_dir = '../Raman_Denoising_Dataset/PSBall_data/'
-data_list = ['PS_ball_S1']
-noisy_type = 'Noisy_RHSI'
+data_list = ['PS_ball_S2']
+noisy_type = 'Noisy_RHSI_10'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -45,8 +45,8 @@ for data_name in data_list:
         os.makedirs(results_dir)
     matfile = dataset_dir + '/' + data_name + '.mat'
 
-    data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 81
-    noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 15
+    data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 552 #81
+    noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 53 #15
     print(torch.mean(data_truth), torch.mean(noisy_data))
 
     #-------------------------- Optimization --------------------------#
