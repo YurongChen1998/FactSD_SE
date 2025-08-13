@@ -26,16 +26,16 @@ np.random.seed(1234)
 parser = argparse.ArgumentParser()
 parser.add_argument('--iter_num', default = 20,             help="Maximum number of iterations")
 parser.add_argument('--lambda_',  default = 0.03,           help="Facotr of the deep Low-rank regularization")
-parser.add_argument('--LR_iter',  default = 1800,           help="Training epochs of deep Low-rank networks")
+parser.add_argument('--LR_iter',  default = 800,            help="Training epochs of deep Low-rank networks")
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
-parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/SSTV regularization in DLD")
+parser.add_argument('--lambda_R', default = 3,              help="Factor of TV/SSTV regularization in DLD")
 parser.add_argument('--num_C',    default = 32,             help="The number of channels in im_net")
 parser.add_argument('--rank',     default = 11,             help="Rank of hyperspectral images")
 args = parser.parse_args()
 
 
 #----------------------- Data Configuration -----------------------#
-dataset_dir = 'G:/Working_Yurong/Working_Compressive_Sensing/IEEE_TIP_LCTC/Data/RealScene_data/'
+dataset_dir = '../../Hyperspectral_Denoising/LCTC/Data/RealScene_data/'
 data_list = ['RealScene1']
 noisy_type = 'noisy_img_5'
 

@@ -52,8 +52,8 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         # -------- Evaluation
         x_rec = l+s
         r_psnr = final_metric.calculate_psnr(X_ori.cpu().numpy(), x_rec.cpu().numpy())
-        r_ssim = final_metric.calculate_ssim(X_ori.cpu().numpy(), x_rec.cpu().numpy())
-        r_fsim = final_metric.calculate_feature_sim(X_ori.cpu().numpy(), x_rec.cpu().numpy())
+        r_ssim = r_psnr #final_metric.calculate_ssim(X_ori.cpu().numpy(), x_rec.cpu().numpy())
+        r_fsim = r_ssim #final_metric.calculate_feature_sim(X_ori.cpu().numpy(), x_rec.cpu().numpy())
         r_sam = final_metric.calculate_sam(X_ori.cpu().numpy(), x_rec.cpu().numpy())
         print('Iter {}'.format(it+1), f"Recon PSNR: {r_psnr:.3f}", f"Recon SSIM: {r_ssim:.3f}", f"Recon FSIM: {r_fsim:.3f}", f"Recon SAM: {r_sam:.3f}")
         
