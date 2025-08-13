@@ -30,7 +30,7 @@ parser.add_argument('--LR_iter',  default = 800,            help="Training epoch
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
 parser.add_argument('--lambda_R', default = 3,              help="Factor of TV/SSTV regularization in DLD")
 parser.add_argument('--num_C',    default = 32,             help="The number of channels in im_net")
-parser.add_argument('--rank',     default = 11,             help="Rank of hyperspectral images")
+parser.add_argument('--rank',     default = 4,              help="Rank of hyperspectral images")
 args = parser.parse_args()
 
 
