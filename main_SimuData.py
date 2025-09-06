@@ -61,9 +61,7 @@ for data_name in data_list:
             args.rank, args.lambda_R = 3, 0.0005
         elif noisy_type in ['Noisy_RHSI_30']:
             args.rank, args.lambda_R = 7, 0.002
-        elif noisy_type in ['Gaussian_Noisy_RHSI_30']:
-            args.rank, args.lambda_R = 5, 0.0005
-        elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
+        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
             args.rank, args.lambda_R = 5, 0.0005
         else:
             print(15*'=', 'Check noise type', 15*'=')
