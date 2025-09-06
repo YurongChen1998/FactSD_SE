@@ -26,17 +26,21 @@ np.random.seed(1234)
 parser = argparse.ArgumentParser()
 parser.add_argument('--iter_num', default = 20,             help="Maximum number of iterations")
 parser.add_argument('--lambda_',  default = 0.03,           help="Facotr of the deep Low-rank regularization")
-parser.add_argument('--LR_iter',  default = 1800,           help="Training epochs of deep Low-rank networks")
+parser.add_argument('--LR_iter',  default = 800,            help="Training epochs of deep Low-rank networks")
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
-parser.add_argument('--lambda_R', default = 0.001,          help="Factor of TV/SSTV regularization in DLD")
+parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/SSTV regularization in DLD")
 parser.add_argument('--num_C',    default = 32,             help="The number of channels in im_net")
-parser.add_argument('--rank',     default = 15,             help="Rank of hyperspectral images")
+parser.add_argument('--rank',     default = 11,             help="Rank of hyperspectral images")
+parser.add_argument('--mixed',    default = 0,              help="Mixed noise mode")
 args = parser.parse_args()
 
 
 #----------------------- Data Configuration -----------------------#
-dataset_dir = '../Raman_Denoising_Dataset/Simu_Celldata/'
-data_list = ['CM_layer10']
+dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
+# 'PS_ball_data (Pure)' (noisy_type: Noisy_RHSI_10 to Noisy_RHSI_40 & Gaussian_Noisy_RHSI_10 to Gaussian_Noisy_RHSI_40)
+# 'CM_layer10' (noisy_type: Noisy_RHSI_10 to Noisy_RHSI_40 & Gaussian_Noisy_RHSI_10 to Gaussian_Noisy_RHSI_40)
+# 'Cell_Layer10_mixed' (noisy_type: Noisy_RHSI_1 to Noisy_RHSI_6)
+data_list = ['PS_ball_data (Pure)']                  
 noisy_type = 'Gaussian_Noisy_RHSI_20'
 
 for data_name in data_list:
@@ -50,16 +54,33 @@ for data_name in data_list:
     print(torch.mean(data_truth), torch.mean(noisy_data))
 
     #-------------------------- Optimization --------------------------#
-    if noisy_type in ['Gaussian_Noisy_RHSI_10', 'Noisy_RHSI_10']:
-        args.rank, args.lambda_R = 5, 0.000
-    elif noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
-        args.rank, args.lambda_R = 15, 0.005
-    elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
-        args.rank, args.lambda_R = 15, 0.01
-    elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
-        args.rank, args.lambda_R = 16, 0.02
-    else:
-        print(15*'=', 'Check noise type', 15*'=')
+    if data_name == 'PS_ball_data (Pure)':
+        if noisy_type in ['Gaussian_Noisy_RHSI_10', 'Noisy_RHSI_10']:
+            args.rank, args.lambda_R = 3, 0.0002
+        elif noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
+            args.rank, args.lambda_R = 3, 0.0005
+        elif noisy_type in ['Noisy_RHSI_30']:
+            args.rank, args.lambda_R = 7, 0.002
+        elif noisy_type in ['Gaussian_Noisy_RHSI_30']:
+            args.rank, args.lambda_R = 5, 0.0005
+        elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
+            args.rank, args.lambda_R = 5, 0.0005
+        else:
+            print(15*'=', 'Check noise type', 15*'=')
+    elif data_name == 'CM_layer10':
+        args.LR_iter = 1800
+        if noisy_type in ['Gaussian_Noisy_RHSI_10', 'Noisy_RHSI_10']:
+            args.rank, args.lambda_R = 5, 0.000
+        elif noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
+            args.rank, args.lambda_R = 15, 0.005
+        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
+            args.rank, args.lambda_R = 15, 0.01
+        elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
+            args.rank, args.lambda_R = 16, 0.02
+        else:
+            print(15*'=', 'Check noise type', 15*'=')
+    elif data_name == 'Cell_Layer10_mixed':
+        args.lambda_, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.01, 4000, 1200, 64, 1
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
     if os.path.exists('./Results/model_weights.pth'):

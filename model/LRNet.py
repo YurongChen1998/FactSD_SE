@@ -53,12 +53,6 @@ def skip(
         deeper.add((ca_conv(num_channels_down[i], num_channels_down[i])))
         deeper.add((bn(num_channels_down[i])))
         deeper.add((act(act_fun)))
-        #deeper.add(conv(num_channels_down[i], num_channels_down[i], filter_size_down[i], bias=need_bias, pad=pad))
-        #deeper.add(bn(num_channels_down[i]))
-        #deeper.add(act(act_fun))
-        #deeper.add(ca_conv(num_channels_down[i], num_channels_down[i]))
-        #deeper.add(bn(num_channels_down[i]))
-        #deeper.add(act(act_fun))
         deeper_main = nn.Sequential()
 
         if i == len(num_channels_down) - 1:
@@ -75,13 +69,6 @@ def skip(
         model_tmp.add((ca_conv(num_channels_up[i], num_channels_up[i])))
         model_tmp.add((bn(num_channels_up[i])))
         model_tmp.add((act(act_fun)))
-        #model_tmp.add(conv(num_channels_up[i], num_channels_up[i], filter_size_up[i], bias=need_bias, pad=pad))
-        #model_tmp.add(bn(num_channels_up[i]))
-        #model_tmp.add(act(act_fun))        
-        #model_tmp.add(ca_conv(num_channels_up[i], num_channels_up[i]))
-        #model_tmp.add(bn(num_channels_up[i]))
-        #model_tmp.add(act(act_fun))
-
         input_depth = num_channels_down[i]
         model_tmp = deeper_main
 

@@ -28,16 +28,23 @@ parser.add_argument('--iter_num', default = 20,             help="Maximum number
 parser.add_argument('--lambda_',  default = 0.03,           help="Facotr of the deep Low-rank regularization")
 parser.add_argument('--LR_iter',  default = 1800,           help="Training epochs of deep Low-rank networks")
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
-parser.add_argument('--lambda_R', default = 0.001,          help="Factor of TV/SSTV regularization in DLD")
+parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/SSTV regularization in DLD")
 parser.add_argument('--num_C',    default = 32,             help="The number of channels in im_net")
-parser.add_argument('--rank',     default = 15,             help="Rank of hyperspectral images")
+parser.add_argument('--rank',     default = 11,             help="Rank of hyperspectral images")
+parser.add_argument('--mixed',    default = 0,              help="Mixed noise mode")
 args = parser.parse_args()
 
 
 #----------------------- Data Configuration -----------------------#
-dataset_dir = '../Raman_Denoising_Dataset/Cell_data/'
-data_list = ['Cell_Paramecium']
-noisy_type = 'HR_RHSI'
+## For tablet scene
+#dataset_dir = '../Raman_Denoising_Dataset/Tablet_data/'
+#data_list = ['Tablet1_64x64_50x']
+#noisy_type = 'Noisy_RHSI_1000'
+
+## For ps ball scene
+dataset_dir = '../Raman_Denoising_Dataset/PSBall_data/'
+data_list = ['PS_ball_S2']
+noisy_type = 'Noisy_RHSI_10'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -45,13 +52,13 @@ for data_name in data_list:
         os.makedirs(results_dir)
     matfile = dataset_dir + '/' + data_name + '.mat'
 
-    data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 105
-    noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 105
+    data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 552 #81
+    noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 53 #15
     print(torch.mean(data_truth), torch.mean(noisy_data))
 
     #-------------------------- Optimization --------------------------#
-    if noisy_type in ['Noisy_RHSI']:
-        args.rank, args.lambda_R = 15, 0.001
+    if noisy_type in ['Noisy_RHSI_10', 'Noisy_RHSI']:
+        args.rank, args.lambda_R = 3, 0.01
     else:
         print(15*'=', 'Check noise type', 15*'=')
     

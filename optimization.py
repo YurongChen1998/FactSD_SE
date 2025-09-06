@@ -43,7 +43,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         temp_l = temp_l.permute(2, 0, 1).unsqueeze(0)
         im_net, spec_net = low_rank_model_load(rank, args.num_C)
         train_iter, lambda_R = int(train_iter*1.01), lambda_R*0.99
-        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, train_iter, R_iter, lambda_R, rank)
+        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, train_iter, R_iter, lambda_R, rank, args.mixed)
         l = out.squeeze(0).permute(1, 2, 0).to(device)
         
         # -------- Updata Dual Variable u1
@@ -63,7 +63,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
     return x_rec
     
   
-def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, R_iter, lambda_R, rank):   
+def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, R_iter, lambda_R, rank, mixed):   
     reg_noise_std = 1.0/30.0
     loss_array = np.zeros(iter_num)
     best_loss = float('inf')
@@ -74,8 +74,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
     im_input, spec_input = svd_decomposition(temp_l-mean_temp_l, rank)
     im_input = im_input.to(device) #get_input([1, rank, H, W]).to(device)
     spec_input = spec_input.to(device) #get_input([1, rank, Band]).to(device)
-    #sio.savemat('./Results/Init_Lowrank_matrix.mat',{'U_img': im_input.detach().cpu().numpy(), 'V': spec_input.detach().cpu().numpy()})
-                
+    #sio.savemat('./Results/Init_Lowrank_matrix.mat',{'U_img': im_input.detach().cpu().numpy(), 'V': spec_input.detach().cpu().numpy()})     
     
     '''
     reconstructed_image = torch.bmm(im_input.reshape(-1, rank, H*W).permute(0, 2, 1), spec_input)
@@ -128,8 +127,10 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
         model_out0 = model_out0.permute(2, 0, 1).unsqueeze(0)
             
         loss_1 = ss_tv_loss(model_out0)
-        loss_ = loss_fn(temp_l-mean_temp_l, model_out0) # For Mixed Noise
-        #loss_ = 20*loss_l2((temp_l-mean_temp_l).float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
+        if mixed:
+            loss_ = loss_fn(temp_l-mean_temp_l, model_out0) # For Mixed Noise
+        else:
+            loss_ = 20*loss_l2((temp_l-mean_temp_l).float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
         loss = loss_ + lambda_R*(loss_1)
         loss_array[idx] = loss.item()
 
