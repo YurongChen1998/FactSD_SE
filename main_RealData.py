@@ -32,6 +32,7 @@ parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/S
 parser.add_argument('--num_C',    default = 32,             help="The number of channels in im_net")
 parser.add_argument('--rank',     default = 11,             help="Rank of hyperspectral images")
 parser.add_argument('--mixed',    default = 0,              help="Mixed noise mode")
+parser.add_argument('--ds',       default = 0,              help="Downsampling mode")
 args = parser.parse_args()
 
 

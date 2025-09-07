@@ -32,6 +32,7 @@ parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/S
 parser.add_argument('--num_C',    default = 32,             help="The number of channels in im_net")
 parser.add_argument('--rank',     default = 11,             help="Rank of hyperspectral images")
 parser.add_argument('--mixed',    default = 0,              help="Mixed noise mode")
+parser.add_argument('--ds',       default = 0,              help="Downsampling mode")
 args = parser.parse_args()
 
 
@@ -40,8 +41,8 @@ dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
 # 'PS_ball_data (Pure)' (noisy_type: Noisy_RHSI_10 to Noisy_RHSI_40 & Gaussian_Noisy_RHSI_10 to Gaussian_Noisy_RHSI_40)
 # 'CM_layer10' (noisy_type: Noisy_RHSI_10 to Noisy_RHSI_40 & Gaussian_Noisy_RHSI_10 to Gaussian_Noisy_RHSI_40)
 # 'Cell_Layer10_mixed' (noisy_type: Noisy_RHSI_1 to Noisy_RHSI_6)
-data_list = ['PS_ball_data (Pure)']                  
-noisy_type = 'Gaussian_Noisy_RHSI_20'
+data_list = ['Cell_Layer10_mixed']                  
+noisy_type = 'Noisy_RHSI_6'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -78,7 +79,8 @@ for data_name in data_list:
         else:
             print(15*'=', 'Check noise type', 15*'=')
     elif data_name == 'Cell_Layer10_mixed':
-        args.lambda_, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.01, 4000, 1200, 64, 1
+        args.lambda_, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.1, 4000, 1200, 64, 1
+        args.ds = 1
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
     if os.path.exists('./Results/model_weights.pth'):

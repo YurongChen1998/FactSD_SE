@@ -92,6 +92,7 @@ def ss_tv_loss(input_t):
         cv2.waitKey(1)   
     return tv.mean() - 0.5*tv2.mean()
 
+
 def shrink(x, _lambda):
     u = torch.sign(x) * torch.clamp(x - 1/_lambda, 0)
     return u
@@ -237,6 +238,20 @@ def svd_decomposition(temp_l, rank, oversample=0):
     #e_time = time.time()
     #print(20*'=', e_time-b_time)
     return im_input.float(), spec_input.float()
+
+
+def grid_downsample(hsi, row_step=2):
+    return hsi[::row_step, :, :].to(device)
+
+
+def grid_upsample(hsi):
+    H, W, C = hsi.shape
+    out = torch.zeros((2*H, W, C), dtype=hsi.dtype, device=device)
+    out[::2, :, :] = hsi.to(device)
+    out[1:-1:2, :, :] = 0.5 * (out[0:-2:2, :, :] + out[2::2, :, :])
+    out[-1, :, :] = out[-2, :, :]
+    return out.to(device)
+
 
 if __name__ == '__main__':
     data_name = 'CM_layer10/DLD_sceneCM_layer10_26.913_0.863_0.992_0.017.mat'

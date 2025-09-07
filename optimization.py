@@ -14,7 +14,7 @@ import scipy.io as sio
 from model.utils import MSIQA
 from model.model_loader import low_rank_model_load
 import warnings
-import  Results.metric as final_metric
+import Results.metric as final_metric
 from thop import profile
 
 warnings.filterwarnings('ignore')
@@ -22,21 +22,29 @@ device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
 def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
     # -------------------- Initialization -------------------- #
-    l = noisy_data.to(device)
+    if args.ds == 1:
+        noisy_data = grid_downsample(noisy_data)
+        l = grid_upsample(noisy_data.to(device))
+    else:
+        l = noisy_data.to(device)
     u1 = torch.zeros_like(l).to(device)
     s = torch.zeros_like(l).to(device)
+
     loss_y_min = 30
     lambda_, lambda_R, rank = args.lambda_, args.lambda_R, args.rank
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
-    
     truth_tensor = X_ori.permute(2, 0, 1).to(device)
 
     # ----------------------- Iteration ---------------------- #
     for it in range(iter_num):
         # -------- Updata x and s
         l, u1, noisy_data = l.to(device), u1.to(device), noisy_data.to(device)
-        x = (noisy_data - s + lambda_*(l + u1)) / (1 + lambda_)
-        s = shrink(noisy_data - x, 10)
+        if args.ds == 1:
+            x = (grid_upsample(noisy_data - grid_downsample(s)) + lambda_*(l + u1)) / (1 + lambda_)
+            s = grid_upsample(shrink(noisy_data - grid_downsample(x), 10))
+        else:
+            x = (noisy_data - s + lambda_*(l + u1)) / (1 + lambda_)
+            s = shrink(noisy_data - x, 10)
 
         # -------- Updata l
         temp_l = x - u1
