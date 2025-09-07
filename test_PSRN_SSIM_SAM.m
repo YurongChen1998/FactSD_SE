@@ -1,11 +1,19 @@
 clc; 
 img1 = double(HR_RHSI); img2 = double(R_hsi);
-img1 = (img1 - min(img1(:))) ./ (max(img1(:)) - min(img1(:)));
-img2 = (img2 - min(img2(:))) ./ (max(img2(:)) - min(img2(:)));
 
-%% Point normalization
+%% Using normalization
 [H, W, band] = size(img1);
 psnr_all = zeros(band, 1); ssim_all = zeros(band, 1);
+img1 = reshape(img1, [H*W, band]);  img2 = reshape(img2, [H*W, band]);
+for i = 1:H*W
+    temp_spectral_1 = squeeze(img1(i, :)); 
+    temp_spectral_2 = squeeze(img2(i, :));
+    temp_spectral_1 = (temp_spectral_1 - min(temp_spectral_1(:))) ./ (max(temp_spectral_1(:)) - min(temp_spectral_1(:)));
+    temp_spectral_2 = (temp_spectral_2 - min(temp_spectral_2(:))) ./ (max(temp_spectral_2(:)) - min(temp_spectral_2(:)));
+    img1(i, :) = temp_spectral_1; 
+    img2(i, :) = temp_spectral_2;
+end
+img1 = reshape(img1, [H, W, band]);  img2 = reshape(img2, [H, W, band]);
 
 for i = 1:band
     temp_img1 = squeeze(img1(:, :, i)); temp_img2 = squeeze(img2(:, :, i));
@@ -39,4 +47,4 @@ mean(SAM_all)
 
 clear temp_spectral_1; clear temp_spectral_2; clear dot_product; clear norm_x;  clear norm_y;
 clear img1; clear img2; clear temp_img1; clear temp_img2; 
-clear H; clear  W; clear band; clear i;
+clear H; clear  W; clear band; clear i; 
