@@ -79,8 +79,8 @@ for data_name in data_list:
         else:
             print(15*'=', 'Check noise type', 15*'=')
     elif data_name == 'Cell_Layer10_mixed':
-        args.lambda_, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.1, 4000, 1200, 64, 1
-        args.ds = 1
+        args.lambda_, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.01, 4000, 1200, 64, 1
+        #args.lambda_, args.ds = 0.1, 1
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
     if os.path.exists('./Results/model_weights.pth'):
