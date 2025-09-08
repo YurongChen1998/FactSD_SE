@@ -1,8 +1,8 @@
 clc;  
-a = 1;
+a = 0;
 
 if a == 1
-    target_folder = 'G:\Working_Yurong\Working_RamanDenoise\All_results\PS_Ball\Model_based_methods\N4_PS_ball_data (Pure)\';
+    target_folder = 'G:\Working_Yurong\Working_RamanDenoise\All_results\CM_Layer10\Mixed_Noise\Case6\';
     addpath target_folder;
     files = dir(fullfile(target_folder, '*.mat'));
     for k = 1:length(files)
