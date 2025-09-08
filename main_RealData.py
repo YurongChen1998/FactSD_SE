@@ -51,8 +51,8 @@ for data_name in data_list:
     matfile = dataset_dir + '/' + data_name + '.mat'
 
     if data_name == 'PS_ball_S1':
-        data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 81 #552 
-        noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 15 #53
+        data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 81
+        noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 15
     else:
         data_truth = torch.from_numpy(sio.loadmat(matfile)['HR_RHSI']) / 552 
         noisy_data = torch.from_numpy(sio.loadmat(matfile)[noisy_type]) / 53
