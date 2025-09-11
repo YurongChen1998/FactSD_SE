@@ -138,7 +138,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
         if mixed:
             loss_ = 5*loss_fn(temp_l-mean_temp_l, model_out0) # For Mixed Noise
         else:
-            loss_ = 20*loss_l2((temp_l-mean_temp_l).float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
+            loss_ = 100*loss_l2((temp_l-mean_temp_l).float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
         loss = loss_ + lambda_R*(loss_1)
         loss_array[idx] = loss.item()
 
