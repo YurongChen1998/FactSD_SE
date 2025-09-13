@@ -38,11 +38,11 @@ args = parser.parse_args()
 
 #----------------------- Data Configuration -----------------------#
 dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
-# 'PS_ball_data (Pure)'    ---- noisy_type: (Gaussian_)Noisy_RHSI_20-40
-# 'CM_layer10'             ---- noisy_type: (Gaussian_)Noisy_RHSI_20-40
-# 'Cell_Layer10_mixed'     ---- noisy_type:            Noisy_RHSI_1-6
+# 'PS_ball_data (Pure)'    ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40
+# 'CM_layer10'             ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40
+# 'Cell_Layer10_mixed'     ----    noisy_type:            Noisy_RHSI_1-6
 data_list = ['PS_ball_data (Pure)']
-noisy_type = 'Noisy_RHSI_20'
+noisy_type = 'Gaussian_Noisy_RHSI_40'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -59,17 +59,19 @@ for data_name in data_list:
         if noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
             args.rank, args.lambda_R = 3, 1e-5
         elif noisy_type in ['Noisy_RHSI_30']:
-            args.rank, args.lambda_R = 7, 0.002
-        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
-            args.rank, args.lambda_R = 5, 0.0005
+            args.rank, args.lambda_R = 7, 1e-4
+        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_40']:
+            args.rank, args.lambda_R = 5, 2e-4
+        elif noisy_type in ['Gaussian_Noisy_RHSI_40']:
+            args.rank, args.lambda_R = 5, 5e-4
     elif data_name == 'CM_layer10':
         args.LR_iter = 1800
         if noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
-            args.rank, args.lambda_R = 15, 0.005
+            args.rank, args.lambda_R = 15, 5e-3
         elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
-            args.rank, args.lambda_R = 15, 0.01
+            args.rank, args.lambda_R = 15, 1e-2
         elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
-            args.rank, args.lambda_R = 16, 0.02
+            args.rank, args.lambda_R = 16, 2e-2
     elif data_name == 'Cell_Layer10_mixed':
         args.lambda_, args.rank, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.01, 16, 4000, 1200, 64, 1
         #args.ds, args.lambda_ = 1, 0.1
