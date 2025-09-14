@@ -57,7 +57,7 @@ for data_name in data_list:
     #-------------------------- Optimization --------------------------#
     if data_name == 'PS_ball_data (Pure)':
         if noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
-            args.rank, args.lambda_R = 3, 1e-5
+            args.rank, args.lambda_R = 2, 1e-4
         elif noisy_type in ['Noisy_RHSI_30']:
             args.rank, args.lambda_R = 7, 1e-4
         elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_40']:
