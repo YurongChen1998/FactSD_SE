@@ -13,7 +13,7 @@ def low_rank_model_load(rank, num_C):
                             num_scales=3,
                             n_channels=rank).to(device)   
                                            
-    spec_net0 = Deep_Image_Prior_Network(rank+12, 'skip1d', 'reflection',
+    spec_net0 = Deep_Image_Prior_Network(rank+16, 'skip1d', 'reflection',
                             upsample_mode='linear',
                             skip_n33d=32,
                             skip_n33u=32,

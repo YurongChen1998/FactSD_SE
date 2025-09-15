@@ -112,7 +112,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
     optimizer = torch.optim.AdamW(lr=1e-3, params=params)
 
     pe = get_positional_encoding(H, W, L=4).unsqueeze(0).to(device)  # [1, 2L*2, H, W]
-    lambda_pe = get_lambda_encoding(Band, L=6).to(device)
+    lambda_pe = get_lambda_encoding(Band, L=8).to(device)
 
     #flops0, model_size0 = profile(im_net[0], inputs = (torch.cat([im_input, pe], dim=1), ))
     #print('------- FLOPs: {:.3f} G'.format(flops0/1000**3), '------- Model Size: {:.3f} MB'.format(model_size0/1024**2))
