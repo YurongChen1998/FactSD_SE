@@ -1,5 +1,5 @@
 clc;  
-a = 1;
+a = 0;
 
 if a == 1
     target_folder = 'G:\Working_Yurong\Working_RamanDenoise\FactSD_SE\Results\PS_ball_data (Pure)\';
