@@ -42,7 +42,7 @@ dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
 # 'CM_layer10'             ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40 
 # 'Cell_Layer10_mixed'     ----    noisy_type:            Noisy_RHSI_1-6
 data_list = ['PS_ball_data (Pure)']
-noisy_type = 'Noisy_RHSI_20'
+noisy_type = 'Noisy_RHSI_40'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -58,9 +58,9 @@ for data_name in data_list:
     if data_name == 'PS_ball_data (Pure)':
         if noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
             args.rank, args.lambda_R = 2, 1e-4
-        elif noisy_type in ['Noisy_RHSI_30']:
+        elif noisy_type in ['Noisy_RHSI_30', 'Noisy_RHSI_40']:
             args.rank, args.lambda_R = 7, 1e-4
-        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_40']:
+        elif noisy_type in ['Gaussian_Noisy_RHSI_30']:
             args.rank, args.lambda_R = 5, 2e-4
         elif noisy_type in ['Gaussian_Noisy_RHSI_40']:
             args.rank, args.lambda_R = 5, 5e-4
