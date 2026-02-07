@@ -42,7 +42,7 @@ dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
 # 'CM_layer10'             ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40 
 # 'Cell_Layer10_mixed'     ----    noisy_type:            Noisy_RHSI_1-6
 data_list = ['PS_ball_data (Pure)']
-noisy_type = 'Noisy_RHSI_40'
+noisy_type = 'Noisy_RHSI_20'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
