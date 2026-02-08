@@ -25,7 +25,7 @@ np.random.seed(1234)
 #-----------------------Opti. Configuration -----------------------#
 parser = argparse.ArgumentParser()
 parser.add_argument('--iter_num', default = 20,             help="Maximum number of iterations")
-parser.add_argument('--lambda_',  default = 0.03,           help="Facotr of the deep Low-rank regularization")
+parser.add_argument('--lambda_',  default = 0.01,           help="Facotr of the deep Low-rank regularization")
 parser.add_argument('--LR_iter',  default = 800,            help="Training epochs of deep Low-rank networks")
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
 parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/SSTV regularization in DLD")

@@ -50,12 +50,21 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         temp_l = x - u1
         temp_l = temp_l.permute(2, 0, 1).unsqueeze(0)
         im_net, spec_net = low_rank_model_load(rank, args.num_C)
-        train_iter, lambda_R = int(train_iter*1.01), lambda_R*0.99
-        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, train_iter, R_iter, lambda_R, rank, args.mixed)
+        iter_num, lambda_R = train_iter, lambda_R*0.99
+
+        if os.path.exists('Results/model_weights.pth'):
+            im_net[0].load_state_dict(torch.load('Results/model_weights.pth')['im_net'])
+            spec_net[0].load_state_dict(torch.load('Results/model_weights.pth')['spec_net'])
+            iter_num = R_iter
+            R_iter = int(R_iter * 0.98)
+            print('----------------------- Load model weights -----------------------')
+
+        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, lambda_R, rank, args.mixed)
         l = out.squeeze(0).permute(1, 2, 0).to(device)
         
         # -------- Updata Dual Variable u1
         u1 = u1 - lambda_*(l - x)
+        lambda_ = lambda_ * 1.2
         
         # -------- Evaluation
         x_rec = l+s
@@ -71,7 +80,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
     return x_rec
     
   
-def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, R_iter, lambda_R, rank, mixed):   
+def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, lambda_R, rank, mixed):   
     reg_noise_std = 1.0/30.0
     loss_array = np.zeros(iter_num)
     best_loss = float('inf')
@@ -94,20 +103,12 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
     print(f"SVD Recon PSNR: {r_psnr:.3f}", f"Recon SSIM: {r_ssim:.3f}", f"Recon FSIM: {r_fsim:.3f}", f"Recon SAM: {r_sam:.3f}")
     '''
 
-    if os.path.exists('Results/model_weights.pth'):
-        im_net[0].load_state_dict(torch.load('Results/model_weights.pth')['im_net'])
-        spec_net[0].load_state_dict(torch.load('Results/model_weights.pth')['spec_net'])
-        iter_num = R_iter
-        print('----------------------- Load model weights -----------------------')
-
     im_net[0].train()
     spec_net[0].train()
     net_params = list(im_net[0].parameters()) + list(spec_net[0].parameters())
-
     input_params = [im_input] + [spec_input]
     im_input_temp = im_input.detach().clone()
     spec_input_temp = spec_input.detach().clone()
-
     params = net_params + input_params
     optimizer = torch.optim.AdamW(lr=1e-3, params=params)
 
