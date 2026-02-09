@@ -56,7 +56,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
             im_net[0].load_state_dict(torch.load('Results/model_weights.pth')['im_net'])
             spec_net[0].load_state_dict(torch.load('Results/model_weights.pth')['spec_net'])
             iter_num = R_iter
-            R_iter = int(R_iter * 0.98)
+            R_iter = int(R_iter * 0.95)
             print('----------------------- Load model weights -----------------------')
 
         out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, lambda_R, rank, args.mixed)
