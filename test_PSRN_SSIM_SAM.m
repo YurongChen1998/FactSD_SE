@@ -1,8 +1,8 @@
 clc;  
-a = 1;
+a = 0;
 
 if a == 1
-    target_folder = 'A:\Working_Yurong\Working_RamanDenoise\FactSD_SE\Results\PS_ball_data\';
+    target_folder = 'A:\Working_Yurong\Working_RamanDenoise\Baseline\Compared_Methods\resuts\N4\';
     addpath target_folder;
     files = dir(fullfile(target_folder, '*.mat'));
     for k = 1:length(files)

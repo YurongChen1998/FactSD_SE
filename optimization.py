@@ -59,7 +59,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
             R_iter = int(R_iter * 0.95)
             print('----------------------- Load model weights -----------------------')
 
-        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, lambda_R, rank, args.mixed)
+        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data.permute(2, 0, 1).unsqueeze(0), im_net, spec_net, iter_num, lambda_R, rank, args.mixed)
         l = out.squeeze(0).permute(1, 2, 0).to(device)
         
         # -------- Updata Dual Variable u1
@@ -80,7 +80,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
     return x_rec
     
   
-def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num, lambda_R, rank, mixed):   
+def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_net, iter_num, lambda_R, rank, mixed):   
     reg_noise_std = 1.0/30.0
     loss_array = np.zeros(iter_num)
     best_loss = float('inf')
@@ -88,7 +88,13 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
     loss_l2 = torch.nn.MSELoss().to(device)
     Band, H, W = truth_tensor.shape
     mean_temp_l = torch.mean(temp_l, dim=1, keepdim=True).repeat(1, temp_l.shape[1], 1, 1)
-    im_input, spec_input = svd_decomposition(temp_l-mean_temp_l, rank)
+    spectral_diff = temp_l-mean_temp_l
+    if mixed:
+        mean_noisy_data = torch.mean(noisy_data, dim=1, keepdim=True).repeat(1, noisy_data.shape[1], 1, 1)
+        spectral_diff_noisy = noisy_data-mean_noisy_data
+        im_input, spec_input = svd_decomposition(spectral_diff_noisy, rank)
+    else:
+        im_input, spec_input = svd_decomposition(spectral_diff, rank)
     im_input = im_input.to(device) #get_input([1, rank, H, W]).to(device)
     spec_input = spec_input.to(device) #get_input([1, rank, Band]).to(device)
     #sio.savemat('./Results/Init_Lowrank_matrix.mat',{'U_img': im_input.detach().cpu().numpy(), 'V': spec_input.detach().cpu().numpy()})     
@@ -137,9 +143,11 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
             
         loss_1 = ss_tv_loss(model_out0)
         if mixed:
-            loss_ = 5*loss_fn(temp_l-mean_temp_l, model_out0) # For Mixed Noise
+            loss_ = 5*loss_fn(spectral_diff_noisy, model_out0) + 2*loss_l2(spectral_diff.float(), model_out0.float()) # For Mixed Noise
+            model_out0 = model_out0+mean_noisy_data
         else:
-            loss_ = 100*loss_l2((temp_l-mean_temp_l).float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
+            loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
+            model_out0 = model_out0+mean_temp_l
         loss = loss_ + lambda_R*(loss_1)
         loss_array[idx] = loss.item()
 
@@ -147,10 +155,8 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, im_net, spec_net, iter_num,
         loss.backward()
         optimizer.step()
 
-        model_out0 = model_out0+mean_temp_l
         if loss_.item() < best_loss:
             best_loss = loss_.item()
-            best_epoch = idx
             best_hs_recon = model_out0.detach()
             torch.save({'im_net': im_net[0].state_dict(), 'spec_net': spec_net[0].state_dict()}, 'Results/model_weights.pth')
             #sio.savemat('./Results/Lowrank_matrix.mat',{'U_img0': U_img0.detach().cpu().numpy(), 'V0': V0.detach().cpu().numpy()})
