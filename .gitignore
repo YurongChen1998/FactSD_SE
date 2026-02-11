@@ -1,6 +1,6 @@
-/Results/PS_ball_data (Pure)
-Results/model_weights.pth
+/Results/PS_ball_data
 /Results/Cell_Layer10_mixed
+/Results/CM_layer10
 /Results/PS_ball_S1
-/Results/PS_ball_S2
-/Results/RealScene1
+Results/model_weights.pth
+/Dataset

@@ -24,7 +24,7 @@ np.random.seed(1234)
 
 #-----------------------Opti. Configuration -----------------------#
 parser = argparse.ArgumentParser()
-parser.add_argument('--iter_num', default = 20,             help="Maximum number of iterations")
+parser.add_argument('--iter_num', default = 15,             help="Maximum number of iterations")
 parser.add_argument('--lambda_',  default = 0.03,           help="Facotr of the deep Low-rank regularization")
 parser.add_argument('--LR_iter',  default = 800,            help="Training epochs of deep Low-rank networks")
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
@@ -37,12 +37,12 @@ args = parser.parse_args()
 
 
 #----------------------- Data Configuration -----------------------#
-dataset_dir = '../Raman_Denoising_Dataset/Simu_data/'
-# 'PS_ball_data (Pure)'    ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40
+dataset_dir = './Dataset/'
+# 'PS_ball_data''          ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40
 # 'CM_layer10'             ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40 
 # 'Cell_Layer10_mixed'     ----    noisy_type:            Noisy_RHSI_1-6
-data_list = ['PS_ball_data (Pure)']
-noisy_type = 'Gaussian_Noisy_RHSI_20'
+data_list = ['PS_ball_data']
+noisy_type = 'Gaussian_Noisy_RHSI_40'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -55,12 +55,14 @@ for data_name in data_list:
     print(torch.mean(data_truth), torch.mean(noisy_data))
 
     #-------------------------- Optimization --------------------------#
-    if data_name == 'PS_ball_data (Pure)':
-        if noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
+    if data_name == 'PS_ball_data':
+        if noisy_type in ['Gaussian_Noisy_RHSI_20']:
+            args.rank, args.lambda_, args.lambda_R = 2, 0.001, 1e-4
+        elif noisy_type in ['Noisy_RHSI_20']:
             args.rank, args.lambda_, args.lambda_R = 2, 0.01, 1e-4
-        elif noisy_type in ['Noisy_RHSI_30']:
-            args.rank, args.lambda_R = 4, 1e-4
-        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_40']:
+        elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
+            args.rank, args.lambda_, args.lambda_R = 3, 0.01, 1e-4
+        elif noisy_type in ['Noisy_RHSI_40']:
             args.rank, args.lambda_R = 3, 2e-4
         elif noisy_type in ['Gaussian_Noisy_RHSI_40']:
             args.rank, args.lambda_R = 4, 3e-4
