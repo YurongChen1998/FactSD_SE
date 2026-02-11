@@ -143,8 +143,8 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
             
         loss_1 = ss_tv_loss(model_out0)
         if mixed:
-            loss_ = 5*loss_fn(spectral_diff_noisy, model_out0) + 2*loss_l2(spectral_diff.float(), model_out0.float()) # For Mixed Noise
-            model_out0 = model_out0+mean_noisy_data
+            loss_ = 5*loss_fn(spectral_diff_noisy, model_out0) + 0.1*loss_l2(spectral_diff.float(), model_out0.float()) # For Mixed Noise
+            model_out0 = model_out0+mean_temp_l
         else:
             loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
             model_out0 = model_out0+mean_temp_l

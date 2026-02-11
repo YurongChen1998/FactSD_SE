@@ -75,7 +75,7 @@ for data_name in data_list:
         elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
             args.rank, args.lambda_, args.lambda_R = 10, 0.01, 2e-2
     elif data_name == 'Cell_Layer10_mixed':
-        args.lambda_, args.rank, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.001, 10, 4000, 1200, 64, 1
+        args.lambda_, args.rank, args.LR_iter, args.R_iter, args.num_C, args.mixed = 0.001, 10, 4400, 1200, 48, 1
         #args.ds, args.lambda_ = 1, 0.1
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
