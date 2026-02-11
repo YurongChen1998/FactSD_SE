@@ -148,6 +148,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
         else:
             loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
             model_out0 = model_out0+mean_temp_l
+            
         loss = loss_ + lambda_R*(loss_1)
         loss_array[idx] = loss.item()
 
