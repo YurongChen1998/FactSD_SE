@@ -1,8 +1,8 @@
 clc;  
-a = 0;
+a = 1;
 
 if a == 1
-    target_folder = 'A:\Working_Yurong\Working_RamanDenoise\Baseline\Compared_Methods\resuts\N4\';
+    target_folder = 'A:\Working_Yurong\Working_RamanDenoise\All_results\CM_Layer10\Model_based_methods\N4_CM_layer10\';
     addpath target_folder;
     files = dir(fullfile(target_folder, '*.mat'));
     for k = 1:length(files)
@@ -18,6 +18,8 @@ if a == 1
             R_hsi = data.x_rec;
         elseif isfield(data, 'R_hsi')
             R_hsi = data.R_hsi;
+        elseif isfield(data, 'best_recon_avg')
+            R_hsi = data.best_recon_avg;
         else
             warning('No R_hsi or x_rec found in %s. Skipping...', file);
             continue;
