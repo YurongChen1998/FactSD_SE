@@ -77,6 +77,9 @@ for data_name in data_list:
     elif data_name == 'Cell_Layer10_mixed':
         args.rank, args.lambda_, args.lambda_R, args.LR_iter, args.R_iter, args.num_C, args.mixed = 11, 0.001, 1e-2, 4400, 1200, 64, 1
         #args.ds, args.lambda_ = 1, 0.1
+    else:
+        args.LR_iter, args.R_iter = 4000, 1600
+        args.rank, args.lambda_, args.lambda_R = 12, 0.001, 1e-3
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
     if os.path.exists('./Results/model_weights.pth'):
