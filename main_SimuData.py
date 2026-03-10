@@ -41,8 +41,8 @@ dataset_dir = './Dataset/'
 # 'PS_ball_data''          ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40
 # 'CM_layer10'             ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40 
 # 'Cell_Layer10_mixed'     ----    noisy_type:            Noisy_RHSI_1-6
-data_list = ['CM_layer10']
-noisy_type = 'Gaussian_Noisy_RHSI_20'
+data_list = ['Cell_Layer10_mixed']
+noisy_type = 'Noisy_RHSI_6'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -76,7 +76,6 @@ for data_name in data_list:
             args.rank, args.lambda_, args.lambda_R = 10, 0.01, 2e-2
     elif data_name == 'Cell_Layer10_mixed':
         args.rank, args.lambda_, args.lambda_R, args.LR_iter, args.R_iter, args.num_C, args.mixed = 11, 0.001, 1e-2, 4400, 1200, 64, 1
-        #args.ds, args.lambda_ = 1, 0.1
     else:
         args.LR_iter, args.R_iter = 4000, 1600
         args.rank, args.lambda_, args.lambda_R = 12, 0.001, 1e-3

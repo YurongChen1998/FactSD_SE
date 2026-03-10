@@ -91,7 +91,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
     spectral_diff = temp_l-mean_temp_l
     if mixed:
         if ds == 1:
-            noisy_data = grid_upsample(noisy_data.squeeze(0).permute(1, 2, 0).to(device)).unsqueeze(0).permute(0, 3, 1, 2)
+            noisy_data = temp_l
         mean_noisy_data = torch.mean(noisy_data, dim=1, keepdim=True).repeat(1, noisy_data.shape[1], 1, 1)
         spectral_diff_noisy = noisy_data-mean_noisy_data
         im_input, spec_input = svd_decomposition(spectral_diff_noisy, rank)
