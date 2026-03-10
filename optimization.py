@@ -58,8 +58,8 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
             iter_num = R_iter
             R_iter = int(R_iter * 0.95)
             print('----------------------- Load model weights -----------------------')
-
-        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data.permute(2, 0, 1).unsqueeze(0), im_net, spec_net, iter_num, lambda_R, rank, args.mixed)
+            
+        out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data.permute(2, 0, 1).unsqueeze(0), im_net, spec_net, iter_num, lambda_R, rank, args.mixed, args.ds)
         l = out.squeeze(0).permute(1, 2, 0).to(device)
         
         # -------- Updata Dual Variable u1
@@ -80,7 +80,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
     return x_rec
     
   
-def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_net, iter_num, lambda_R, rank, mixed):   
+def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_net, iter_num, lambda_R, rank, mixed, ds):   
     reg_noise_std = 1.0/30.0
     loss_array = np.zeros(iter_num)
     best_loss = float('inf')
@@ -90,6 +90,8 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
     mean_temp_l = torch.mean(temp_l, dim=1, keepdim=True).repeat(1, temp_l.shape[1], 1, 1)
     spectral_diff = temp_l-mean_temp_l
     if mixed:
+        if ds == 1:
+            noisy_data = grid_upsample(noisy_data.squeeze(0).permute(1, 2, 0).to(device)).unsqueeze(0).permute(0, 3, 1, 2)
         mean_noisy_data = torch.mean(noisy_data, dim=1, keepdim=True).repeat(1, noisy_data.shape[1], 1, 1)
         spectral_diff_noisy = noisy_data-mean_noisy_data
         im_input, spec_input = svd_decomposition(spectral_diff_noisy, rank)
@@ -130,7 +132,6 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
     for idx in range(iter_num):
         im_input_perturbed = im_input + im_input_temp.normal_()*reg_noise_std
         spec_input_perturbed = spec_input + spec_input_temp.normal_()*reg_noise_std
-
         im_input_perturbed = torch.cat([im_input_perturbed, pe], dim=1)
         spec_input_perturbed = torch.cat([spec_input_perturbed, lambda_pe], dim=1)
 
