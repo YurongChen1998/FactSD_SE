@@ -25,7 +25,7 @@ np.random.seed(1234)
 #-----------------------Opti. Configuration -----------------------#
 parser = argparse.ArgumentParser()
 parser.add_argument('--iter_num', default = 15,             help="Maximum number of iterations")
-parser.add_argument('--lambda_',  default = 0.03,           help="Facotr of the deep Low-rank regularization")
+parser.add_argument('--rho',      default = 0.03,           help="Facotr of the deep Low-rank regularization")
 parser.add_argument('--LR_iter',  default = 800,            help="Training epochs of deep Low-rank networks")
 parser.add_argument('--R_iter',   default = 400,            help="Reduced Training epochs of deep Low-rank networks")
 parser.add_argument('--lambda_R', default = 0.03,           help="Factor of TV/SSTV regularization in DLD")
@@ -41,8 +41,8 @@ dataset_dir = './Dataset/'
 # 'PS_ball_data''          ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40
 # 'CM_layer10'             ----    noisy_type: (Gaussian_)Noisy_RHSI_20-40 
 # 'Cell_Layer10_mixed'     ----    noisy_type:            Noisy_RHSI_1-6
-data_list = ['Cell_Layer10_mixed']
-noisy_type = 'Noisy_RHSI_6'
+data_list = ['PS_ball_data']
+noisy_type = 'Noisy_RHSI_20'
 
 for data_name in data_list:
     results_dir = './Results/' + data_name + '/'
@@ -57,11 +57,11 @@ for data_name in data_list:
     #-------------------------- Optimization --------------------------#
     if data_name == 'PS_ball_data':
         if noisy_type in ['Gaussian_Noisy_RHSI_20']:
-            args.rank, args.lambda_, args.lambda_R = 2, 0.001, 1e-4
+            args.rank, args.rho, args.lambda_R = 2, 0.001, 1e-4
         elif noisy_type in ['Noisy_RHSI_20']:
-            args.rank, args.lambda_, args.lambda_R = 2, 0.01, 1e-4
+            args.rank, args.rho, args.lambda_R = 2, 0.01, 1e-4
         elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
-            args.rank, args.lambda_, args.lambda_R = 3, 0.01, 1e-4
+            args.rank, args.rho, args.lambda_R = 3, 0.01, 1e-4
         elif noisy_type in ['Noisy_RHSI_40']:
             args.rank, args.lambda_R = 3, 2e-4
         elif noisy_type in ['Gaussian_Noisy_RHSI_40']:
@@ -69,16 +69,16 @@ for data_name in data_list:
     elif data_name == 'CM_layer10':
         args.LR_iter, args.R_iter = 1800, 600
         if noisy_type in ['Gaussian_Noisy_RHSI_20', 'Noisy_RHSI_20']:
-            args.rank, args.lambda_, args.lambda_R = 10, 0.001, 1e-2
+            args.rank, args.rho, args.lambda_R = 10, 0.001, 1e-2
         elif noisy_type in ['Gaussian_Noisy_RHSI_30', 'Noisy_RHSI_30']:
-            args.rank, args.lambda_, args.lambda_R = 10, 0.001, 1e-2
+            args.rank, args.rho, args.lambda_R = 10, 0.001, 1e-2
         elif noisy_type in ['Gaussian_Noisy_RHSI_40', 'Noisy_RHSI_40']:
-            args.rank, args.lambda_, args.lambda_R = 10, 0.01, 2e-2
+            args.rank, args.rho, args.lambda_R = 10, 0.01, 2e-2
     elif data_name == 'Cell_Layer10_mixed':
-        args.rank, args.lambda_, args.lambda_R, args.LR_iter, args.R_iter, args.num_C, args.mixed = 11, 0.001, 1e-2, 4400, 1200, 64, 1
+        args.rank, args.rho, args.lambda_R, args.LR_iter, args.R_iter, args.num_C, args.mixed = 11, 0.001, 1e-2, 4400, 1200, 64, 1
     else:
         args.LR_iter, args.R_iter = 4000, 1600
-        args.rank, args.lambda_, args.lambda_R = 12, 0.001, 1e-3
+        args.rank, args.rho, args.lambda_R = 12, 0.001, 1e-3
 
     x_rec = ADMM_Iter(noisy_data.to(device), data_truth.to(device), args, index = data_name, save_path = results_dir)
     if os.path.exists('./Results/model_weights.pth'):

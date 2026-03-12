@@ -29,9 +29,8 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         l = noisy_data.to(device)
     u1 = torch.zeros_like(l).to(device)
     s = torch.zeros_like(l).to(device)
-
-    loss_y_min = 30
-    lambda_, lambda_R, rank = args.lambda_, args.lambda_R, args.rank
+    loss_y_min, lambda_B = 30, 0.1
+    rho, lambda_R, rank = args.rho, args.lambda_R, args.rank
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
     truth_tensor = X_ori.permute(2, 0, 1).to(device)
 
@@ -40,10 +39,10 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         # -------- Updata x and s
         l, u1, noisy_data = l.to(device), u1.to(device), noisy_data.to(device)
         if args.ds == 1:
-            x = (grid_upsample(noisy_data - grid_downsample(s)) + lambda_*(l + u1)) / (1 + lambda_)
+            x = (grid_upsample(noisy_data - grid_downsample(s)) + rho*(l + u1)) / (1 + rho)
             s = grid_upsample(shrink(noisy_data - grid_downsample(x), 10))
         else:
-            x = (noisy_data - s + lambda_*(l + u1)) / (1 + lambda_)
+            x = (noisy_data - s + rho*(l + u1)) / (1 + rho)
             s = shrink(noisy_data - x, 10)
 
         # -------- Updata l
@@ -63,8 +62,8 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         l = out.squeeze(0).permute(1, 2, 0).to(device)
         
         # -------- Updata Dual Variable u1
-        u1 = u1 - lambda_*(l - x)
-        lambda_ = lambda_ * 1.2
+        u1 = u1 - lambda_B*(l - x)
+        rho, lambda_B = rho * 1.2, lambda_B * 1.2
         
         # -------- Evaluation
         x_rec = l+s
@@ -147,7 +146,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
             loss_ = 5*loss_fn(spectral_diff_noisy, model_out0) + 0.1*loss_l2(spectral_diff.float(), model_out0.float()) # For Mixed Noise
             model_out0 = model_out0+mean_temp_l
         else:
-            loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
+            loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) #100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
             model_out0 = model_out0+mean_temp_l
             
         loss = loss_ + lambda_R*(loss_1)
