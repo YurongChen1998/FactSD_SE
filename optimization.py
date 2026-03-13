@@ -29,7 +29,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         l = noisy_data.to(device)
     u1 = torch.zeros_like(l).to(device)
     s = torch.zeros_like(l).to(device)
-    loss_y_min, lambda_B = 30, 0.1
+    loss_y_min, lambda_B = 30, 0.01
     rho, lambda_R, rank = args.rho, args.lambda_R, args.rank
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
     truth_tensor = X_ori.permute(2, 0, 1).to(device)
