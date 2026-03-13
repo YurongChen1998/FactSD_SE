@@ -29,7 +29,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
         l = noisy_data.to(device)
     u1 = torch.zeros_like(l).to(device)
     s = torch.zeros_like(l).to(device)
-    loss_y_min, lambda_B = 30, 0.01
+    loss_y_min = 30
     rho, lambda_R, rank = args.rho, args.lambda_R, args.rank
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
     truth_tensor = X_ori.permute(2, 0, 1).to(device)
@@ -55,27 +55,25 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
             im_net[0].load_state_dict(torch.load('Results/model_weights.pth')['im_net'])
             spec_net[0].load_state_dict(torch.load('Results/model_weights.pth')['spec_net'])
             iter_num = R_iter
-            R_iter = int(R_iter * 0.95)
+            R_iter = int(R_iter * 1.0)
             print('----------------------- Load model weights -----------------------')
             
         out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data.permute(2, 0, 1).unsqueeze(0), im_net, spec_net, iter_num, lambda_R, rank, args.mixed, args.ds)
         l = out.squeeze(0).permute(1, 2, 0).to(device)
         
         # -------- Updata Dual Variable u1
-        u1 = u1 - lambda_B*(l - x)
-        rho, lambda_B = rho * 1.2, lambda_B * 1.2
+        u1 = u1 - rho*(l - x)
         
         # -------- Evaluation
         x_rec = l+s
         r_psnr = final_metric.calculate_psnr(X_ori.cpu().numpy(), x_rec.cpu().numpy())
-        r_ssim = r_psnr #final_metric.calculate_ssim(X_ori.cpu().numpy(), x_rec.cpu().numpy())
-        r_fsim = r_ssim #final_metric.calculate_feature_sim(X_ori.cpu().numpy(), x_rec.cpu().numpy())
         r_sam = final_metric.calculate_sam(X_ori.cpu().numpy(), x_rec.cpu().numpy())
-        print('Iter {}'.format(it+1), f"Recon PSNR: {r_psnr:.3f}", f"Recon SSIM: {r_ssim:.3f}", f"Recon FSIM: {r_fsim:.3f}", f"Recon SAM: {r_sam:.3f}")
+        rho = rho * 1.2
+        print('Iter {}'.format(it+1), f"Recon PSNR: {r_psnr:.3f}", f"Recon SAM: {r_sam:.3f}")
         
         if loss_y_iter < loss_y_min:
             loss_y_min = loss_y_iter
-            sio.savemat(save_path + 'DLD_scene{}_{:.3f}_{:.3f}_{:.3f}_{:.3f}.mat'.format(index, r_psnr, r_ssim, r_fsim, r_sam),{'x_rec': x_rec.detach().cpu().numpy()})
+            sio.savemat(save_path + 'K{}_{:.3f}_{:.3f}.mat'.format(it, r_psnr, r_sam),{'x_rec': x_rec.detach().cpu().numpy()})
     return x_rec
     
   
@@ -146,7 +144,7 @@ def Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data, im_net, spec_ne
             loss_ = 5*loss_fn(spectral_diff_noisy, model_out0) + 0.1*loss_l2(spectral_diff.float(), model_out0.float()) # For Mixed Noise
             model_out0 = model_out0+mean_temp_l
         else:
-            loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) #100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
+            loss_ = 100*loss_l2(spectral_diff.float(), model_out0.float()) # For Guassian or Gaussian/Possion Noise
             model_out0 = model_out0+mean_temp_l
             
         loss = loss_ + lambda_R*(loss_1)
