@@ -34,6 +34,25 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
     truth_tensor = X_ori.permute(2, 0, 1).to(device)
 
+    # ---------------- Residual-safeguard settings ---------------- #
+    use_residual_safeguard = getattr(args, 'residual_safeguard', True)
+    safeguard_q = getattr(args, 'safeguard_q', 0.999)  # 0 < q < 1
+    safeguard_eps = 1e-12
+    tau0 = None
+
+    # Optional reproducibility controls
+    seed = getattr(args, 'seed', None)
+    if seed is not None:
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+
+    if getattr(args, 'reset_model_weights', False):
+        weight_path = 'Results/model_weights.pth'
+        if os.path.exists(weight_path):
+            os.remove(weight_path)
+
     # ----------------------- Iteration ---------------------- #
     for it in range(iter_num):
         # -------- Updata x and s
@@ -59,7 +78,24 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
             print('----------------------- Load model weights -----------------------')
             
         out, loss_y_iter = Low_Rank_Decomposition_PnP(truth_tensor, temp_l, noisy_data.permute(2, 0, 1).unsqueeze(0), im_net, spec_net, iter_num, lambda_R, rank, args.mixed, args.ds)
-        l = out.squeeze(0).permute(1, 2, 0).to(device)
+
+        l_raw = out.squeeze(0).permute(1, 2, 0).to(device)
+        v_k = x - u1
+        residual = l_raw - v_k
+        residual_norm = torch.linalg.vector_norm(residual.detach())
+
+        if use_residual_safeguard:
+            if tau0 is None:
+                tau0 = residual_norm.clone()
+            tau_k = tau0 * (safeguard_q ** it)
+
+            gamma_k = torch.clamp(
+                tau_k / (residual_norm + safeguard_eps),
+                max=1.0
+            )
+            l = v_k + gamma_k * residual
+        else:
+            l = l_raw
         
         # -------- Updata Dual Variable u1
         u1 = u1 - rho*(l - x)
