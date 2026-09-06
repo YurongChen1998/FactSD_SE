@@ -1,7 +1,15 @@
+/Dataset
 /Results/PS_ball_data
 /Results/Cell_Layer10_mixed
 /Results/CM_layer10
 /Results/PS_ball_S1
-Results/model_weights.pth
-/Dataset
+/Results/model_weights.pth
 /Results/CM_layer
+/Results/Compared_method/Optimizatino_based_compared_methods
+/Results/Compared_method/SVD/
+/Results/Compared_method/DHP/
+/Results/Compared_method/DS2DP/
+/Results/Compared_method/DeepTensor/
+/Results/Compared_method/DSDP/
+/Results/Compared_method/Flex-DLD/
+/Results/Compared_method/RCILD/
