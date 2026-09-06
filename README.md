@@ -21,11 +21,9 @@
 
 ## 🔬 Overview
 
-**FactSD** is the framework presented in *Adaptive Factorization of Spectral Differences for Raman Hyperspectral Image Restoration*.
+Raman hyperspectral imaging captures rich spatial and spectral information for chemical imaging and biomedical analysis. However, weak spontaneous Raman scattering makes high-resolution, full-spectrum acquisition with a high signal-to-noise ratio time-consuming. Restoration from noisy or spatially under-sampled measurements can help reduce this acquisition burden, but conventional hyperspectral restoration methods often overlook the peak-dominant spectra and strong inter-band correlations of Raman data.
 
-Raman hyperspectral imaging captures rich spatial and spectral information for chemical imaging and biomedical analysis. However, weak spontaneous Raman scattering makes high-resolution, full-spectrum acquisition with a high signal-to-noise ratio time-consuming. Restoration from noisy or spatially under-sampled measurements can help reduce this acquisition burden, but conventional hyperspectral restoration methods often overlook the **peak-dominant spectra and strong inter-band correlations** of Raman data.
-
-**FactSD** addresses these characteristics through **learnable matrix factorization of spectral differences**. Here, a spectral difference is the residual between an individual spectral-band image and the mean image across all spectral bands. The proposed **Rank-One-Down untrained neural networks (R1DNet)** learn compact spatial and spectral factors of these differences. Their product reconstructs the spectral differences, and adding back the mean spectral image recovers the Raman cube. The networks are optimized for each observation without external training data.
+**FactSD** addresses these characteristics through learnable matrix factorization of spectral differences. Here, a spectral difference is the residual between an individual spectral-band image and the mean image across all spectral bands. The proposed **Rank-One-Down untrained neural networks (R1DNet)** learn compact spatial and spectral factors of these differences. Their product reconstructs the spectral differences, and adding back the mean spectral image recovers the Raman cube. The networks are optimized for each observation without external training data.
 
 Within a plug-and-play (PnP) optimization framework, this learned representation is combined with measurement consistency and spatial-spectral regularization. Experiments reported in the accompanying study demonstrate high-fidelity, stable restoration with substantially reduced computational cost.
 
