@@ -2,9 +2,9 @@
 
 # FactSD
 
-### Raman Hyperspectral Image Denoising with Factorized Deep Priors
+### Adaptive Factorization of Spectral Differences for Raman Hyperspectral Image Restoration
 
-**Low-rank structure · Spatial and spectral networks · Optimization per observation**
+**Adaptive factorization · Spectral differences · Untrained R1DNet**
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.9-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)
@@ -21,43 +21,51 @@
 
 ## 🔬 Overview
 
-FactSD is a research implementation for denoising Raman hyperspectral images. It combines low-rank spectral structure with spatial and spectral deep priors, fitting two untrained neural networks to each noisy observation through alternating optimization.
+**FactSD** is the framework presented in *Adaptive Factorization of Spectral Differences for Raman Hyperspectral Image Restoration*.
 
-The spatial network represents coefficient images, and the spectral network represents their associated spectral factors. Their product forms a low-rank reconstruction. Spatial--spectral regularization and observation-consistency updates guide the reconstruction, while a residual safeguard controls the magnitude of each network-based update.
+Raman hyperspectral imaging captures rich spatial and spectral information for chemical imaging and biomedical analysis. However, weak spontaneous Raman scattering makes high-resolution, full-spectrum acquisition with a high signal-to-noise ratio time-consuming. Restoration from noisy or spatially under-sampled measurements can help reduce this acquisition burden, but conventional hyperspectral restoration methods often overlook the **peak-dominant spectra and strong inter-band correlations** of Raman data.
 
-| Component | Purpose |
-| :--- | :--- |
-| **Low-rank factorization** | Represents the spectral cube using a compact set of spatial and spectral factors. |
-| **Spatial deep prior** | Models the coefficient images using a multiscale 2D network. |
-| **Spectral deep prior** | Models the spectral factors using a multiscale 1D network. |
-| **Positional encoding** | Supplies spatial coordinates and spectral positions to the networks. |
-| **Spatial--spectral regularization** | Encourages structured variations across spatial locations and spectral bands. |
-| **Alternating optimization** | Combines the learned representation with observation-consistency updates. |
+**FactSD** addresses these characteristics through **learnable matrix factorization of spectral differences**. Here, a spectral difference is the residual between an individual spectral-band image and the mean image across all spectral bands. The proposed **Rank-One-Down untrained neural networks (R1DNet)** learn compact spatial and spectral factors of these differences. Their product reconstructs the spectral differences, and adding back the mean spectral image recovers the Raman cube. The networks are optimized for each observation without external training data.
+
+Within a plug-and-play (PnP) optimization framework, this learned representation is combined with measurement consistency and spatial-spectral regularization. Experiments reported in the accompanying study demonstrate high-fidelity, stable restoration with substantially reduced computational cost.
 
 ### 🔄 Workflow
 
 ```text
-              Noisy Raman cube
-                      |
-                      v
-      Centered low-rank initialization
-                      |
-                      v
-  +------------ PnP iterations -----------+
-  |                                       |
-  |   Fit spatial and spectral networks   |
-  |                   |                   |
-  |                   v                   |
-  |        Reconstruct factors and        |
-  |       restore the spectral mean       |
-  |                   |                   |
-  |                   v                   |
-  |       Update the reconstruction       |
-  |                                       |
-  +---------------------------------------+
-                      |
-                      v
-             Denoised Raman cube
+                        Noisy Raman measurements
+                                    |
+                                    v
+           Initialize l from the measurements; set s = u1 = 0
+         (interpolate missing rows when subsampling is enabled)
+                                    |
+                                    v
+  +------------------ Repeat for each PnP iteration ------------------+
+  |                                                                   |
+  |  1. Update data consistency and the sparse component (x, s)       |
+  |                                 |                                 |
+  |                                 v                                 |
+  |  2. Build spectral-difference inputs for network fitting          |
+  |                                 |                                 |
+  |                                 v                                 |
+  |  3. Initialize low-rank factors by randomized SVD                 |
+  |     Fit/refine R1DNet with spatial-spectral regularization        |
+  |     Reuse network weights from the preceding iteration            |
+  |                                 |                                 |
+  |                                 v                                 |
+  |  4. Multiply the learned spatial and spectral factors             |
+  |     Restore the mean spectral image -> l_raw                      |
+  |                                 |                                 |
+  |                                 v                                 |
+  |  5. Apply the residual safeguard -> l                             |
+  |                                 |                                 |
+  |                                 v                                 |
+  |  6. Update the dual variable; form x_rec = l + s                  |
+  |     Evaluate, increase rho, and save if fitting loss improves     |
+  |                                                                   |
+  +-------------------------------------------------------------------+
+                                    |
+                                    v
+             Return the final reconstruction: x_rec = l + s
 ```
 
 <a id="repository-structure"></a>
@@ -66,27 +74,27 @@ The spatial network represents coefficient images, and the spectral network repr
 
 ```text
 FactSD_SE/
-├── main_SimuData.py             # Simulated PS, cell, and mixed-noise experiments
-├── main_RealData.py             # Real Raman data entry point
-├── optimization.py             # Alternating updates and network fitting
-├── func.py                     # Factor initialization, encodings, regularization
+├── main_SimuData.py        # Simulated PS, cell, and mixed-noise experiments
+├── main_RealData.py        # Real Raman data entry point
+├── optimization.py         # Alternating updates and network fitting
+├── func.py                 # Factor initialization, encodings, regularization
 ├── model/
-│   ├── model_loader.py         # Spatial and spectral network construction
-│   ├── LRNet.py                # Deep-prior network definitions
-│   ├── common.py               # Shared network components
-│   ├── basicblock.py           # Building blocks
-│   └── utils.py                # Supporting utilities
-├── test_PSRN_SSIM_SAM.m         # Common MATLAB evaluation procedure
-├── Dataset/                    # Download separately
+│   ├── model_loader.py     # Spatial and spectral network construction
+│   ├── LRNet.py            # Deep-prior network definitions
+│   ├── common.py           # Shared network components
+│   ├── basicblock.py       # Building blocks
+│   └── utils.py            # Supporting utilities
+├── test_PSRN_SSIM_SAM.m    # Common MATLAB evaluation procedure
+├── Dataset/                # Download separately
 │   ├── PS_ball_data.mat
 │   ├── CM_layer10.mat
 │   ├── Cell_Layer10_mixed.mat
 │   └── Simu_Celldata/
 └── Results/
-    ├── metric.py               # Python monitoring metrics; part of the source
-    ├── PS_ball_data/           # Example reconstruction output directory
-    ├── model_weights.pth       # Temporary weights shared across PnP iterations
-    └── Compared_method/        # Downloadable comparison implementations
+    ├── metric.py           # Python monitoring metrics; part of the source
+    ├── PS_ball_data/       # Example reconstruction output directory
+    ├── model_weights.pth   # Temporary weights shared across PnP iterations
+    └── Compared_method/    # Downloadable comparison implementations
 ```
 
 `Dataset/`, reconstruction directories, temporary weights, and the listed comparison-method directories are excluded from Git. **Keep `Results/metric.py`: it is an imported source module.**
@@ -414,12 +422,12 @@ Publication details will be added when available.
 @misc{factsd_code,
   title        = {{FactSD}},
   howpublished = {\url{https://github.com/YurongChen1998/FactSD_SE}},
-  note         = {Research code for Raman hyperspectral image denoising}
+  note         = {Research code accompanying "Adaptive Factorization of Spectral Differences for Raman Hyperspectral Image Restoration"}
 }
 ```
 
-<!-- Maintainer: replace the repository reference with the confirmed paper
-     title, full author list, venue/year, and DOI or arXiv link when available. -->
+<!-- Maintainer: replace the repository reference with the full paper citation
+     once the author list, venue/year, and DOI or arXiv link are available. -->
 
 <a id="contact"></a>
 
@@ -434,7 +442,7 @@ For reproducible bug reports, please [open an issue](https://github.com/YurongCh
 
 <div align="center">
 
-**FactSD · Raman hyperspectral image denoising**
+**FactSD · Raman hyperspectral image restoration**
 
 [⬆️ Back to top](#factsd)
 
