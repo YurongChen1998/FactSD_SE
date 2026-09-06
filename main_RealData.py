@@ -38,7 +38,7 @@ args = parser.parse_args()
 
 #----------------------- Data Configuration -----------------------#
 # For ps ball scene
-dataset_dir = '../Raman_Denoising_Dataset/PSBall_data/'
+dataset_dir = './Dataset/'
 data_list = ['PS_ball_S1']
 noisy_type = 'Noisy_RHSI'
 #data_list = ['PS_ball']
