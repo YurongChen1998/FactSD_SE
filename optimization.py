@@ -36,7 +36,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index = None, save_path = None):
 
     # ---------------- Residual-safeguard settings ---------------- #
     use_residual_safeguard = getattr(args, 'residual_safeguard', True)
-    safeguard_q = getattr(args, 'safeguard_q', 0.999)  # 0 < q < 1
+    safeguard_q = getattr(args, 'safeguard_q', 1.0)  # 0 < q <= 1
     safeguard_eps = 1e-12
     tau0 = None
 
