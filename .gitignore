@@ -1,3 +1,5 @@
+__pycache__/
+.vscode
 /Dataset
 /Results/PS_ball_data
 /Results/Cell_Layer10_mixed

@@ -8,7 +8,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.9-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](#installation)
-[![CUDA](https://img.shields.io/badge/CUDA-GPU_required-76B900?style=flat-square&logo=nvidia&logoColor=white)](#installation)
+[![CUDA](https://img.shields.io/badge/CUDA-GPU_acceleration-76B900?style=flat-square&logo=nvidia&logoColor=white)](#installation)
 [![Data](https://img.shields.io/badge/Data-Download-00897B?style=flat-square)](#data-and-downloads)
 
 [🔬 Overview](#overview) · [🛠️ Installation](#installation) · [📦 Data](#data-and-downloads) · [🚀 Quick Start](#quick-start) · [📊 Evaluation](#evaluation) · [📖 Citation](#citation)
@@ -30,41 +30,23 @@ Within a plug-and-play (PnP) optimization framework, this learned representation
 ### 🔄 Workflow
 
 ```text
-                        Noisy Raman measurements
-                                    |
-                                    v
-           Initialize l from the measurements; set s = u1 = 0
-         (interpolate missing rows when subsampling is enabled)
-                                    |
-                                    v
-  +------------------ Repeat for each PnP iteration ------------------+
-  |                                                                   |
-  |  1. Update data consistency and the sparse component (x, s)       |
-  |                                 |                                 |
-  |                                 v                                 |
-  |  2. Build spectral-difference inputs for network fitting          |
-  |                                 |                                 |
-  |                                 v                                 |
-  |  3. Initialize low-rank factors by randomized SVD                 |
-  |     Fit/refine R1DNet with spatial-spectral regularization        |
-  |     Reuse network weights from the preceding iteration            |
-  |                                 |                                 |
-  |                                 v                                 |
-  |  4. Multiply the learned spatial and spectral factors             |
-  |     Restore the mean spectral image -> l_raw                      |
-  |                                 |                                 |
-  |                                 v                                 |
-  |  5. Apply the residual safeguard -> l                             |
-  |                                 |                                 |
-  |                                 v                                 |
-  |  6. Update the dual variable; form x_rec = l + s                  |
-  |     Evaluate, increase rho, and save if fitting loss improves     |
-  |                                                                   |
-  +-------------------------------------------------------------------+
-                                    |
-                                    v
-             Return the final reconstruction: x_rec = l + s
+Noisy Raman cube
+    ↓
+Initialize reconstruction, sparse component and dual variable
+    ↓
+Repeat for each PnP iteration:
+    1. Update data consistency and the sparse component
+    2. Form spectral differences by subtracting the mean band image
+    3. Initialize low-rank factors; align them if enabled
+    4. Fit R1DNet, reusing weights after the first iteration
+    5. Multiply learned factors and restore the mean image
+    6. Apply the residual safeguard and update the dual variable
+    7. Evaluate against the reference if available, and save the iteration
+    ↓
+Return the final PnP reconstruction
 ```
+
+For row subsampling (`ds=1`), the optimizer subsamples the supplied cube and interpolates missing rows during reconstruction. Within each network-fitting stage, the output with the lowest data-fitting loss is retained. The returned PnP result is the final iteration, rather than an iteration selected using reference PSNR.
 
 <a id="repository-structure"></a>
 
@@ -72,30 +54,24 @@ Within a plug-and-play (PnP) optimization framework, this learned representation
 
 ```text
 FactSD_SE/
-├── main_SimuData.py        # Simulated PS, cell, and mixed-noise experiments
-├── main_RealData.py        # Real Raman data entry point
-├── optimization.py         # Alternating updates and network fitting
-├── func.py                 # Factor initialization, encodings, regularization
-├── model/
-│   ├── model_loader.py     # Spatial and spectral network construction
-│   ├── LRNet.py            # Deep-prior network definitions
-│   ├── common.py           # Shared network components
-│   ├── basicblock.py       # Building blocks
-│   └── utils.py            # Supporting utilities
+├── main_SimuData.py        # Simulated-data main() and run_case()
+├── main_RealData.py        # Real-data main() and run_case()
+├── config.yaml             # Dataset and observation presets for simulated data
+├── optimization.py         # PnP updates, network fitting and MAT saving
+├── func.py                 # Configuration loading, initialization and utilities
+├── model/                  # Spatial and spectral network definitions
 ├── test_PSRN_SSIM_SAM.m    # Common MATLAB evaluation procedure
 ├── Dataset/                # Download separately
-│   ├── PS_ball_data.mat
-│   ├── CM_layer10.mat
-│   ├── Cell_Layer10_mixed.mat
-│   └── Simu_Celldata/
 └── Results/
-    ├── metric.py           # Python monitoring metrics; part of the source
-    ├── PS_ball_data/       # Example reconstruction output directory
-    ├── model_weights.pth   # Temporary weights shared across PnP iterations
+    ├── metric.py           # Python evaluation functions; keep this source file
+    ├── PS_ball_data/       # Simulated PS reconstructions
+    ├── CM_layer10/         # Simulated CM reconstructions
+    ├── Cell_Layer10_mixed/ # Simulated Cell reconstructions
+    ├── PS_ball_S1/         # Real PS reconstructions
     └── Compared_method/    # Downloadable comparison implementations
 ```
 
-`Dataset/`, reconstruction directories, temporary weights, and the listed comparison-method directories are excluded from Git. **Keep `Results/metric.py`: it is an imported source module.**
+`Dataset/`, the listed reconstruction directories and comparison implementations are excluded from Git. **Keep `Results/metric.py`: it is imported by the optimizer.** Configuration-loading functions are part of `func.py`; there is no separate configuration-loader module.
 
 <a id="installation"></a>
 
@@ -108,7 +84,7 @@ git clone https://github.com/YurongChen1998/FactSD_SE.git
 cd FactSD_SE
 ```
 
-Run the commands below from the repository root so that relative data paths and imports resolve correctly.
+Run the examples below from the repository root. The entry scripts resolve their default dataset and output directories relative to that root.
 
 ### 2. 🐍 Create a Python environment
 
@@ -119,31 +95,22 @@ conda activate factsd
 
 ### 3. ⚙️ Install PyTorch and dependencies
 
-The current implementation requires an **NVIDIA GPU with a CUDA-enabled PyTorch installation**: the optimizer initializes CUDA when imported. Select a compatible build using the [official PyTorch installation instructions](https://pytorch.org/get-started/locally/).
+The entry scripts select `cuda:0` when CUDA is available and otherwise use the CPU. Full Raman cubes can be computationally demanding; the installation example below uses a CUDA-enabled PyTorch build.
 
-The following commands match the environment used for the small-scale execution check described below:
+Example environment:
 
 ```bash
 python -m pip install torch==2.9.0 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install numpy==1.26.4 scipy==1.17.0 scikit-learn==1.7.2
+python -m pip install numpy==1.26.4 scipy==1.17.0 scikit-learn==1.7.2 PyYAML==6.0.1
 python -m pip install matplotlib==3.9.2 Pillow==10.4.0 opencv-python==4.11.0.86 scikit-image==0.24.0
-python -m pip install pytorch-msssim==1.0.0 thop==0.1.1.post2209072238
+python -m pip install pytorch-msssim==1.0.0
 ```
 
-Verify GPU availability:
+Check the selected device:
 
 ```bash
-python -c "import torch; assert torch.cuda.is_available(), 'CUDA is required'; print(torch.__version__); print(torch.cuda.get_device_name(0))"
+python -c "import torch; print(torch.__version__); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
 ```
-
-<details>
-<summary><strong>✅ Environment verification and its scope</strong></summary>
-
-A small synthetic test was completed with Python 3.12.7, PyTorch 2.9.0, CUDA 12.8, and an NVIDIA GeForce RTX 5090 on Windows. It exercised two PnP iterations, network fitting, weight reuse, and MAT-file saving on a $32\times32\times64$ cube. The reconstruction had the expected shape and finite values.
-
-This is an execution check, not a full-dataset reproduction or a statement of the original paper's training environment. The listed GPU is the verification device, not a minimum hardware requirement. Memory demand depends on cube dimensions, rank, and network width.
-
-</details>
 
 MATLAB with Image Processing Toolbox (`psnr` and `ssim`) is needed only for the common final evaluation procedure.
 
@@ -173,11 +140,9 @@ The supplied loader expects MAT files readable by `scipy.io.loadmat`, with array
 | MAT variable | Meaning |
 | :--- | :--- |
 | `HR_RHSI` | Reference cube used for monitoring and evaluation. |
-| `Gaussian_Noisy_RHSI_20`, `Gaussian_Noisy_RHSI_30`, `Gaussian_Noisy_RHSI_40` | Provided Gaussian-noise observations for GN (0.2), GN (0.3), and GN (0.4), respectively. |
-| `Noisy_RHSI_20`, `Noisy_RHSI_30`, `Noisy_RHSI_40` | Corresponding Gaussian–Poisson observations. |
+| `Gaussian_Noisy_RHSI_20`, `Gaussian_Noisy_RHSI_30`, `Gaussian_Noisy_RHSI_40` | Gaussian observations at levels 0.2, 0.3 and 0.4; CM also includes `Gaussian_Noisy_RHSI_10`. |
+| `Noisy_RHSI_20`, `Noisy_RHSI_30`, `Noisy_RHSI_40` | Corresponding Gaussian–Poisson observations; CM also includes `Noisy_RHSI_10`. |
 | `Noisy_RHSI_1` through `Noisy_RHSI_6` | Mixed-noise observations in `Cell_Layer10_mixed.mat`. |
-
-The numerical suffix identifies the supplied noise condition. Use the provided observation when reproducing an experiment; generating fresh noise produces a different realization. The Gaussian and Gaussian–Poisson variables are distinct inputs.
 
 Inspect the variables without loading the complete arrays:
 
@@ -189,10 +154,34 @@ python -c "import scipy.io as sio; print(sio.whosmat('Dataset/PS_ball_data.mat')
 
 ## 🚀 Quick start
 
-### 🧫 PS data under GN (0.2)
+### ▶️ Run the default PS experiment
 
-1. Download `PS_ball_data.mat` and place it in `Dataset/`.
-2. In the **Data Configuration** section of [`main_SimuData.py`](main_SimuData.py), set:
+Place `PS_ball_data.mat` in `Dataset/`, then run:
+
+```bash
+python main_SimuData.py
+```
+
+This selects `PS_ball_data.mat` → `Noisy_RHSI_20` using the defaults in the main script:
+
+| Parameter | Default | Role |
+| :--- | ---: | :--- |
+| `iter_num` | `15` | PnP iterations |
+| `rank` | `2` | Factorization rank |
+| `rho` | `0.01` | Initial PnP coupling |
+| `lambda_R` | `0.0001` | Initial TV regularization weight |
+| `LR_iter` | `800` | Initial network-fitting epoch count |
+| `R_iter` | `400` | Initial refinement epoch count |
+| `num_C` | `32` | Spatial feature width |
+| `safeguard_q` | `0.99` | Residual-bound decay factor |
+| `seed` | `1234` | NumPy and PyTorch random seed |
+| `mixed` / `ds` | `0` / `0` | Mixed-noise fitting / row subsampling |
+
+The default simulated experiment also enables deterministic operations, factor alignment, fresh weights and intermediate saving. Spectral encoding uses six levels. `rho`, `lambda_R` and refinement epoch counts evolve inside the optimizer; the table lists their initial values.
+
+### 🎯 Select an observation or YAML preset
+
+Edit the **Data Configuration** section for IDE-based runs:
 
 ```python
 dataset_dir = './Dataset/'
@@ -200,127 +189,124 @@ data_list = ['PS_ball_data']
 noisy_type = 'Gaussian_Noisy_RHSI_20'
 ```
 
-3. Run:
+Alternatively, select a named preset from the command line:
 
 ```bash
-python main_SimuData.py
+python main_SimuData.py --case PS_ball_data__G2
+python main_SimuData.py --case CM_layer10__G2
+python main_SimuData.py --case Cell_Layer10_mixed__C2
 ```
 
-The PS GN (0.2) branch selects the following initial settings:
+`config.yaml` contains 20 observation presets:
 
-| Setting | Value |
-| :--- | ---: |
-| Factorization rank | `2` |
-| Coupling parameter `rho` | `0.001` |
-| Regularization weight `lambda_R` | `0.0001` |
-| PnP iterations | `15` |
-| Initial network-fitting epoch | `800` |
-| Initial refinement epoch | `400` |
-| Spatial feature width | `32` |
-| Mixed-noise mode / row subsampling | `0` / `0` |
+| Dataset | Case IDs | MAT inputs |
+| :--- | :--- | :--- |
+| `PS_ball_data` | `N2`–`N4`, `G2`–`G4` | `Noisy_RHSI_20/30/40`, `Gaussian_Noisy_RHSI_20/30/40` |
+| `CM_layer10` | `N1`–`N4`, `G1`–`G4` | `Noisy_RHSI_10/20/30/40`, `Gaussian_Noisy_RHSI_10/20/30/40` |
+| `Cell_Layer10_mixed` | `C1`–`C6` | `Noisy_RHSI_1` through `Noisy_RHSI_6` |
 
-The checked-in script currently selects `Noisy_RHSI_40`; change `noisy_type` as shown above to run GN (0.2). Dataset and observation selection are currently made inside the script.
+For PS GN (0.2), `PS_ball_data__G2` uses rank 2, `rho=0.001`, `lambda_R=0.0001`, 12 PnP iterations, 2400 initial fitting epochs, 400 initial refinement epochs, and `q=0.999`.
+
+Parameter selection follows these rules:
+
+```text
+Scene matches args.data_name / args.noisy_type → use main-script defaults
+Scene differs, or --case / --config is given  → load YAML parameters
+Explicit numeric command-line arguments      → override the selected parameters
+```
+
+The scene identifiers in `parser.set_defaults()` describe which observation the main-script defaults belong to. Within YAML, a case overrides its dataset's `parameters`; any shared top-level `defaults` are applied first. Configuration loading is handled by `load_experiments()` in `func.py`.
+
+**The default PS N2 run uses 15 PnP iterations, while `--case PS_ball_data__N2` loads the YAML preset with 12.** To use that preset with 15 iterations, specify the override explicitly:
+
+```bash
+python main_SimuData.py --case PS_ball_data__N2 --iter_num 15 --safeguard_q 0.99
+python main_SimuData.py --case CM_layer10__G2 --data-dir ./Dataset --output-dir ./Results/CM_layer10/G2_run1
+python main_SimuData.py --config ./config.yaml
+python main_SimuData.py --help
+```
+
+Numeric parser options can be overridden on the command line. Additional options such as `align_factors`, `spectral_noise_std` and `svd_power_iterations` are set in the relevant YAML preset or in the main-script defaults; they are not separate CLI flags.
+
+The simulated loader accepts an absent `HR_RHSI`. If supplied, the reference is used for monitoring and filenames, not in the fitting loss or to select the returned PnP iteration. The noise suffix chooses an existing MAT variable; the entry point does not generate a new noisy observation.
 
 <a id="programmatic-use"></a>
 
 ## 💻 Programmatic use
 
-The optimizer can also be called directly. This allows explicit numeric parameters, seeds, and output directories without relying on the entry-point parser.
-
-Save the following as a Python script in the repository root, then run it from that directory:
+Both entry scripts provide `main(argv=None)` and `run_case(...)`. Importing either entry script does not start an experiment. Use `main()` to run the same parameter and output handling as the command-line interface:
 
 ```python
-from pathlib import Path
-from types import SimpleNamespace
+from main_SimuData import main
 
-import scipy.io as sio
-import torch
-
-from optimization import ADMM_Iter
-
-device = torch.device('cuda:0')
-data = sio.loadmat(
-    'Dataset/PS_ball_data.mat',
-    variable_names=['HR_RHSI', 'Gaussian_Noisy_RHSI_20'],
-)
-reference = torch.from_numpy(data['HR_RHSI']).to(device)
-observation = torch.from_numpy(data['Gaussian_Noisy_RHSI_20']).to(device)
-
-args = SimpleNamespace(
-    rank=2,
-    rho=0.001,
-    lambda_R=1e-4,
-    iter_num=15,
-    LR_iter=800,
-    R_iter=400,
-    num_C=32,
-    mixed=0,
-    ds=0,
-    seed=0,
-    reset_model_weights=True,
-    residual_safeguard=True,
-    safeguard_q=0.999,
-)
-
-output_dir = Path('Results/PS_GN02_seed0')
-output_dir.mkdir(parents=True, exist_ok=True)
-
-reconstruction = ADMM_Iter(
-    observation,
-    reference,
-    args,
-    index='PS_GN02',
-    save_path=output_dir.as_posix() + '/',
-)
-
-# Save the returned final PnP iterate explicitly.
-sio.savemat(
-    output_dir / 'final_reconstruction.mat',
-    {'x_rec': reconstruction.detach().cpu().numpy()},
-)
+main([
+    "--case", "PS_ball_data__G2",
+    "--iter_num", "12",
+    "--output-dir", "./Results/PS_ball_data/G2_custom",
+])
 ```
 
-`seed=0` is an explicit example setting, not a claim about the seed used for the published results. The optimizer uses `Results/model_weights.pth` as shared temporary state. Set `reset_model_weights=True` to start a fresh trial, and use separate working directories for concurrent runs.
+`run_case()` returns the final reconstruction tensor for a single experiment. For simulated data it accepts a `settings` dictionary; for real data it accepts the parsed `args` object. Both manage a temporary directory for network weights and restore the working directory after optimization.
 
 <a id="real-raman-data"></a>
 
 ## 🧪 Real Raman data
 
-[`main_RealData.py`](main_RealData.py) contains the real-data example for `PS_ball_S1`. Configure `dataset_dir`, `data_list`, and `noisy_type` to match your downloaded files.
+[`main_RealData.py`](main_RealData.py) uses the same `main()` / `run_case()` structure as the simulated entry. **It uses `args` directly and does not load YAML or apply scene-dependent parameter overrides.** Edit its parser defaults or pass numeric command-line values.
 
-**Compatibility edit for the current entry point:** it declares `lambda_`, while the shared optimizer expects `rho`. Replace that parser declaration with:
+The supplied data selection is:
 
 ```python
-parser.add_argument('--rho', type=float, default=0.03,
-                    help='Coupling strength in the reconstruction updates')
+dataset_dir = './Dataset/'
+data_list = ['PS_ball_S1']
+noisy_type = 'Noisy_RHSI'
 ```
-
-Then run:
 
 ```bash
 python main_RealData.py
+python main_RealData.py --rank 3 --rho 0.03 --lambda_R 0.01 --output-dir ./Results/PS_ball_S1/run1
+python main_RealData.py --help
 ```
 
-The supplied `PS_ball_S1` example divides the reference and observation by 81 and 15, respectively. These are dataset-specific acquisition scaling factors. For a different dataset, use the scaling appropriate to its measurements and ensure that the observation and reference are comparable. The current real-data entry point still expects `HR_RHSI` for its evaluation calls.
+| Setting | Default |
+| :--- | ---: |
+| PnP iterations | `20` |
+| Rank / spatial feature width | `3` / `32` |
+| Initial `rho` / `lambda_R` | `0.03` / `0.01` |
+| Initial network-fitting epoch count | `1800` |
+| Initial refinement epoch count | `400` |
+| Safeguard q | `0.99` |
+| Mixed-noise mode / row subsampling | `0` / `0` |
+
+The loader expects both `Noisy_RHSI` and `HR_RHSI`. For `PS_ball_S1`, it divides the reference by 81 and the observation by 15. For other dataset names, the current code uses divisors of 552 and 53, respectively. These acquisition-specific factors should be adapted when using another dataset.
+
+The real-data entry sets the NumPy seed to 1234. It does not currently set a PyTorch seed or enable the simulated entry's deterministic and factor-alignment options. Results are saved under `Results/<dataset>/` by default.
 
 <a id="outputs"></a>
 
 ## 💾 Outputs
 
-During optimization, reconstructions are saved when the fitting loss improves. A typical saved filename has the form:
+With `save_intermediate=True`, every PnP reconstruction is saved directly in the observation directory:
 
 ```text
-Results/<dataset>/K<pnp_index>_<PSNR>_<SAM>.mat
+Results/<dataset>/<noisy_variable>/
+├── K1_PSNR_<value>_SSIM_<value>_SAM_<value>.mat
+├── K2_PSNR_<value>_SSIM_<value>_SAM_<value>.mat
+├── ...
+└── K<iter_num>_PSNR_<value>_SSIM_<value>_SAM_<value>.mat
 ```
 
 | Item | Meaning |
 | :--- | :--- |
-| `K<pnp_index>` | Zero-based PnP iteration index. |
-| `PSNR`, `SAM` in the filename | Python monitoring metrics at the saved iteration. |
-| `x_rec` | Reconstruction array in `H × W × B` order. |
-| `Results/model_weights.pth` | Intermediate spatial and spectral network weights. |
+| `K<n>_PSNR_..._SSIM_..._SAM_....mat` | Reconstruction after PnP iteration `n`, starting from 1; metrics from the Python evaluator are shown to three decimal places. |
+| `K<iter_num>_PSNR_..._SSIM_..._SAM_....mat` | Final PnP reconstruction. |
+| `x_rec` | Reconstruction array in `H × W × B` order, stored in every MAT file. |
 
-The supplied main scripts remove the temporary weights after a dataset finishes normally. An interrupted run may leave the weights available for reuse. The direct optimizer call returns the final PnP iterate; it can be saved separately, as in the programmatic example.
+Both entry scripts use a temporary working directory for network checkpoints and remove it when the run exits. Only reconstruction MAT files are written to the chosen result directory. Simulated outputs use `Results/<dataset>/<noisy_variable>/`; real-data outputs use `Results/<dataset>/`. `--output-dir` overrides these defaults; when running several datasets, each receives its own subdirectory.
+
+Without a reference in simulated runs, filenames are `K<n>.mat`. Re-running a scene replaces the saved files for each completed iteration. After a successful simulated run, the entry also removes iteration files outside the requested range. The real-data entry does not perform that extra cleanup. In simulated settings, `save_intermediate=False` saves only the final iteration. Unrelated files in an existing output directory are not removed.
+
+The returned reconstruction is the final PnP iteration. To compare earlier iterations, evaluate their saved MAT files.
 
 <a id="evaluation"></a>
 
@@ -332,25 +318,22 @@ Use [`test_PSRN_SSIM_SAM.m`](test_PSRN_SSIM_SAM.m) for the common final PSNR, SS
 2. PSNR and SSIM are computed for each spectral band and averaged over bands.
 3. SAM is computed for each spatial pixel and averaged over pixels, in **radians**.
 
-From MATLAB, with the repository root as the current directory:
+The current MATLAB script loads its reference and reconstruction at the top of the file. **Replace its initial loading block**, up to but excluding `img1 = double(HR_RHSI); img2 = double(R_hsi);`, with a selection such as:
 
 ```matlab
+clc;
 reference = load('Dataset/PS_ball_data.mat', 'HR_RHSI');
-[name, folder] = uigetfile('Results/PS_ball_data/*.mat', ...
+[name, folder] = uigetfile('Results/PS_ball_data/Noisy_RHSI_20/*.mat', ...
                          'Select a FactSD reconstruction');
 assert(~isequal(name, 0), 'No reconstruction selected.');
 result = load(fullfile(folder, name), 'x_rec');
-
 HR_RHSI = reference.HR_RHSI;
 R_hsi = result.x_rec;
-run('test_PSRN_SSIM_SAM.m');
-
-fprintf('PSNR: %.6f dB\n', mean(psnr_all));
-fprintf('SSIM: %.6f\n', mean(ssim_all));
-fprintf('SAM:  %.6f rad\n', mean(SAM_all));
 ```
 
-Keep the evaluation script's `a=0` setting for single-result evaluation. Its alternate branch renames result files.
+Keep the metric calculation below that block unchanged, then run `test_PSRN_SSIM_SAM.m` from the repository root. It reports `mean(psnr_all)`, `mean(ssim_all)` and `mean(SAM_all)`. Change the reference path and selection folder for CM or Cell data.
+
+The script's supplied loading block currently searches for `K11*.mat` directly under `Results/PS_ball_data/`; update it for the actual observation subdirectory. Merely loading a result before calling `run(...)` will not change that selection, because the script reloads its own inputs. The current script evaluates one selected reconstruction and does not batch-rename files.
 
 > **Monitoring and final evaluation serve different purposes.** The Python monitoring functions and MATLAB evaluation use different PSNR/SSIM implementations. Recompute final comparison values with the common MATLAB procedure instead of copying metrics from filenames. Ensure MATLAB resolves its intended `psnr` and `ssim` functions if third-party toolbox directories are on the search path.
 
@@ -376,30 +359,30 @@ The package is distributed separately from the core FactSD repository. Each meth
 <details>
 <summary><strong>🖥️ CUDA is unavailable or importing the optimizer fails</strong></summary>
 
-Check `torch.cuda.is_available()` and confirm that your installed PyTorch build supports your NVIDIA driver and GPU. The current source initializes CUDA at import time, so its device-selection expression does not provide a complete CPU execution path.
+Check `torch.cuda.is_available()` and confirm that your installed PyTorch build supports your NVIDIA driver and GPU. The reported full-data experiments were run on an NVIDIA GPU; the entry-point merge was checked with short CPU fixtures as well.
 
 </details>
 
 <details>
 <summary><strong>📂 A dataset, observation key, or output directory is missing</strong></summary>
 
-Run from the repository root, verify `dataset_dir`, and inspect the MAT variable names with `scipy.io.whosmat`. Ensure the dataset directory does not contain an extra nested `Dataset/` folder after extraction. `Gaussian_Noisy_RHSI_20` and `Noisy_RHSI_20` are different keys.
+Verify `dataset_dir` in the selected main script, and inspect the MAT variable names with `scipy.io.whosmat`. Ensure the dataset directory does not contain an extra nested `Dataset/` folder after extraction. `Gaussian_Noisy_RHSI_20` and `Noisy_RHSI_20` are different keys.
 
-Create the output directory before using the programmatic interface. Preserve `Results/metric.py`, which is required by the optimizer.
+Both entry scripts create their output directories. Preserve `Results/metric.py`, which is required by the optimizer.
 
 </details>
 
 <details>
 <summary><strong>⚙️ Numeric command-line overrides fail or appear to be ignored</strong></summary>
 
-The current parser declarations do not specify numeric types for most arguments. Explicit command-line overrides can therefore be parsed as strings, while dataset-specific branches also overwrite several settings. Use the documented in-script configuration or the programmatic interface. If extending the parser, declare the appropriate `type=int` or `type=float` and account for the dataset-specific overrides.
+`main_SimuData.py` defines the typed command-line arguments and default parameters. `load_experiments()` in `func.py` preserves defaults for the matching scene and loads YAML for other scenes. Explicit numeric command-line values take priority in both cases. Check the main-script defaults or the selected YAML preset. Without `--case`, edit `data_list` and `noisy_type` in the main script to select the input.
 
 </details>
 
 <details>
 <summary><strong>🔄 A checkpoint has incompatible tensor shapes</strong></summary>
 
-A previous run may have left `Results/model_weights.pth` with a different rank or network width. Start a fresh run with `args.reset_model_weights=True` through the programmatic interface. Avoid concurrent runs that share the same working directory and temporary-weight path.
+Both entry scripts isolate network weights in a temporary working directory. Direct calls to `ADMM_Iter()` use `Results/model_weights.pth` relative to the current directory: create `Results/`, start with compatible or fresh weights, and use separate processes and working directories for concurrent experiments.
 
 </details>
 

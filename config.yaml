@@ -1,0 +1,189 @@
+datasets:
+  PS_ball_data:
+    parameters:
+      iter_num: 15
+      rho: 0.03
+      LR_iter: 800
+      R_iter: 400
+      lambda_R: 0.03
+      num_C: 32
+      rank: 11
+      mixed: 0
+      ds: 0
+      seed: 1234
+      reset_model_weights: true
+      deterministic: true
+      residual_safeguard: true
+      safeguard_q: 0.99
+      save_intermediate: true
+      align_factors: false
+      spectral_encoding_levels: 6
+      checkpoint_before_step: false
+    cases:
+      N2:
+        input_key: Noisy_RHSI_20
+        iter_num: 12
+        rho: 0.01
+        lambda_R: 0.0001
+        rank: 2
+        align_factors: true
+      N3:
+        input_key: Noisy_RHSI_30
+        rho: 0.01
+        lambda_R: 0.0001
+        rank: 3
+        safeguard_q: 0.999
+        align_factors: true
+        spectral_encoding_levels: 8
+        checkpoint_before_step: true
+      N4:
+        input_key: Noisy_RHSI_40
+        iter_num: 11
+        lambda_R: 0.0002
+        rank: 4
+        safeguard_q: 0.999
+        spectral_encoding_levels: 8
+      G2:
+        input_key: Gaussian_Noisy_RHSI_20
+        iter_num: 12
+        rho: 0.001
+        LR_iter: 2400
+        lambda_R: 0.0001
+        rank: 2
+        safeguard_q: 0.999
+        align_factors: true
+      G3:
+        input_key: Gaussian_Noisy_RHSI_30
+        iter_num: 5
+        rho: 0.01
+        lambda_R: 0.0001
+        rank: 3
+        safeguard_q: 0.999
+        spectral_encoding_levels: 8
+      G4:
+        input_key: Gaussian_Noisy_RHSI_40
+        iter_num: 9
+        rho: 0.01
+        lambda_R: 0.0003
+        rank: 4
+        safeguard_q: 0.999
+        spectral_encoding_levels: 8
+  CM_layer10:
+    parameters:
+      iter_num: 15
+      rho: 0.03
+      LR_iter: 1800
+      R_iter: 600
+      lambda_R: 0.03
+      num_C: 32
+      rank: 11
+      mixed: 0
+      ds: 0
+      seed: 1234
+      reset_model_weights: true
+      deterministic: true
+      residual_safeguard: true
+      safeguard_q: 0.999
+      save_intermediate: true
+      align_factors: false
+      spectral_encoding_levels: 6
+      checkpoint_before_step: false
+    cases:
+      N1:
+        input_key: Noisy_RHSI_10
+        rho: 0.001
+        lambda_R: 0.01
+        rank: 10
+        align_factors: true
+      N2:
+        input_key: Noisy_RHSI_20
+        rho: 0.001
+        lambda_R: 0.01
+        rank: 10
+      N3:
+        input_key: Noisy_RHSI_30
+        rho: 0.001
+        lambda_R: 0.01
+        rank: 10
+      N4:
+        input_key: Noisy_RHSI_40
+        iter_num: 12
+        rho: 0.02
+        lambda_R: 0.02
+        rank: 8
+      G1:
+        input_key: Gaussian_Noisy_RHSI_10
+        rho: 0.001
+        lambda_R: 0.01
+        rank: 10
+        align_factors: true
+      G2:
+        input_key: Gaussian_Noisy_RHSI_20
+        rho: 0.001
+        lambda_R: 0.01
+        rank: 10
+      G3:
+        input_key: Gaussian_Noisy_RHSI_30
+        iter_num: 6
+        rho: 0.001
+        LR_iter: 3600
+        lambda_R: 0.01
+        rank: 10
+        align_factors: true
+      G4:
+        input_key: Gaussian_Noisy_RHSI_40
+        rho: 0.02
+        lambda_R: 0.01
+        rank: 10
+        spectral_encoding_levels: 8
+  Cell_Layer10_mixed:
+    parameters:
+      iter_num: 15
+      rho: 0.001
+      LR_iter: 4400
+      R_iter: 1200
+      lambda_R: 0.01
+      num_C: 64
+      rank: 11
+      mixed: 1
+      ds: 0
+      seed: 1234
+      reset_model_weights: true
+      deterministic: true
+      residual_safeguard: true
+      safeguard_q: 0.999
+      save_intermediate: true
+      align_factors: false
+      spectral_encoding_levels: 6
+      checkpoint_before_step: false
+    cases:
+      C1:
+        input_key: Noisy_RHSI_1
+        rho: 0.002
+        spectral_noise_std: 0.02
+      C2:
+        input_key: Noisy_RHSI_2
+        iter_num: 18
+        rank: 9
+      C3:
+        input_key: Noisy_RHSI_3
+        iter_num: 6
+        rho: 0.0012
+        rank: 10
+        spectral_encoding_levels: 8
+        spectral_noise_std: 0.02
+      C4:
+        input_key: Noisy_RHSI_4
+        iter_num: 13
+        rho: 0.002
+        spectral_noise_std: 0.02
+        svd_power_iterations: 1
+      C5:
+        input_key: Noisy_RHSI_5
+        iter_num: 14
+        LR_iter: 3600
+        lambda_R: 0.02
+        spectral_noise_std: 0.02
+      C6:
+        input_key: Noisy_RHSI_6
+        spectral_noise_std: 0.02

@@ -7,12 +7,75 @@
 
 import cv2
 import math
+import os
 import torch
+from torch import nn
 import numpy as np
 from pytorch_msssim import ssim
 import time
 import scipy.io as sio
+from pathlib import Path
+import yaml
+
+ROOT = Path(__file__).resolve().parent
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+
+
+def load_config(path):
+    """Read YAML parameters."""
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+
+
+def get_settings(data_name, input_key, config=None):
+    """Merge shared defaults, dataset parameters and the selected case."""
+    config = load_config(ROOT / "config.yaml") if config is None else config
+    dataset = config["datasets"][data_name]
+    case = next(case for case in dataset["cases"].values() if case["input_key"] == input_key)
+    settings = {**config.get("defaults", {}), **dataset.get("parameters", {}), **case}
+    settings.pop("input_key")
+    return settings
+
+
+def load_experiments(args, data_list, noisy_type, dataset_dir, argv=()):
+    """Keep main defaults for the matching scene; load other presets on demand."""
+    metadata = {"config", "case", "data_dir", "output_dir", "data_name", "noisy_type"}
+    defaults = {name: value for name, value in vars(args).items() if name not in metadata}
+    explicit = {token.split("=", 1)[0] for token in argv if token.startswith("--")}
+    overrides = {name: value for name, value in defaults.items() if "--" + name in explicit}
+    config_path = (args.config or ROOT / "config.yaml").resolve()
+    config = None
+    selected = [(name, noisy_type, None) for name in data_list]
+    if args.case:
+        config = load_config(config_path)
+        data_name, case = args.case.rsplit("__", 1)
+        input_key = config["datasets"][data_name]["cases"][case]["input_key"]
+        selected = [(data_name, input_key, args.case)]
+    experiments = []
+    for data_name, input_key, case_id in selected:
+        use_yaml = (
+            (data_name, input_key) != (args.data_name, args.noisy_type)
+            or args.case is not None or args.config is not None
+        )
+        if use_yaml:
+            config = load_config(config_path) if config is None else config
+            settings = get_settings(data_name, input_key, config)
+            if case_id is None:
+                case_id = next(
+                    f"{data_name}__{case}" for case, values in config["datasets"][data_name]["cases"].items()
+                    if values["input_key"] == input_key
+                )
+        else:
+            settings = defaults.copy()
+        settings.update(overrides)
+        output = args.output_dir or ROOT / "Results" / data_name / input_key
+        if args.output_dir is not None and len(selected) > 1:
+            output = output / data_name / input_key
+        experiments.append(dict(
+            data_name=data_name, input_key=input_key, settings=settings,
+            data_dir=(args.data_dir or ROOT / dataset_dir).resolve(), output=output.resolve(),
+            case_id=case_id, config_path=config_path if use_yaml else None,
+        ))
+    return experiments
 
 
 def ssim_(data, recon):
@@ -205,7 +268,9 @@ def svd_decomposition(temp_l, rank):
 '''
 
 
-def svd_decomposition(temp_l, rank, oversample=0):
+def svd_decomposition(temp_l, rank, oversample=0, power_iterations=0):
+    if type(power_iterations) is not int or power_iterations not in (0, 1, 2):
+        raise ValueError("power_iterations must be 0, 1, or 2")
     #b_time = time.time()
     _, Band, H, W = temp_l.shape
     A = temp_l.contiguous().view(Band, H * W)  # [Band, N]
@@ -219,6 +284,9 @@ def svd_decomposition(temp_l, rank, oversample=0):
 
     # Step 2: QR decomposition
     Q, _ = torch.linalg.qr(Y, mode='reduced')  # Q: [Band, k]
+    for _ in range(power_iterations):
+        Z, _ = torch.linalg.qr(A.T @ Q, mode='reduced')
+        Q, _ = torch.linalg.qr(A @ Z, mode='reduced')
 
     # Step 3: Small matrix B
     B = Q.T @ A  # [k, N]
@@ -251,6 +319,141 @@ def grid_upsample(hsi):
     out[1:-1:2, :, :] = 0.5 * (out[0:-2:2, :, :] + out[2::2, :, :])
     out[-1, :, :] = out[-2, :, :]
     return out.to(device)
+
+
+def configure_determinism(enabled):
+    if not enabled:
+        return
+    if torch.cuda.is_available() and os.environ.get("CUBLAS_WORKSPACE_CONFIG") not in (
+        ":4096:8",
+        ":16:8",
+    ):
+        raise RuntimeError(
+            "Set CUBLAS_WORKSPACE_CONFIG=:4096:8 before importing torch, or use main_SimuData.py."
+        )
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    torch.use_deterministic_algorithms(True)
+
+
+def reflection_axis(x, left, right, axis):
+    axis %= x.ndim
+    length = x.shape[axis]
+    if not (0 <= left < length and 0 <= right < length):
+        raise ValueError("Reflection padding must be nonnegative and smaller than input length.")
+    parts = []
+    if left:
+        parts.append(x.narrow(axis, 1, left).flip((axis,)))
+    parts.append(x)
+    if right:
+        parts.append(x.narrow(axis, length - right - 1, right).flip((axis,)))
+    return torch.cat(parts, dim=axis) if len(parts) > 1 else x
+
+
+class ReflectionPad1d(nn.Module):
+    def __init__(self, padding):
+        super().__init__()
+        self.padding = (padding, padding) if isinstance(padding, int) else tuple(padding)
+
+    def forward(self, x):
+        return reflection_axis(x, *self.padding, -1)
+
+
+class ReflectionPad2d(nn.Module):
+    def __init__(self, padding):
+        super().__init__()
+        self.padding = (padding,) * 4 if isinstance(padding, int) else tuple(padding)
+
+    def forward(self, x):
+        left, right, top, bottom = self.padding
+        return reflection_axis(reflection_axis(x, left, right, -1), top, bottom, -2)
+
+
+def linear_double_axis(x, axis):
+    axis %= x.ndim
+    length = x.shape[axis]
+    previous = torch.cat((x.narrow(axis, 0, 1), x.narrow(axis, 0, length - 1)), dim=axis)
+    following = torch.cat((x.narrow(axis, 1, length - 1), x.narrow(axis, length - 1, 1)), dim=axis)
+    even = 0.75 * x + 0.25 * previous
+    odd = 0.75 * x + 0.25 * following
+    shape = list(x.shape)
+    shape[axis] *= 2
+    return torch.stack((even, odd), dim=axis + 1).reshape(shape)
+
+
+class LinearUpsample2x(nn.Module):
+    def __init__(self, mode):
+        super().__init__()
+        self.mode = mode
+
+    def forward(self, x):
+        out = linear_double_axis(x, -1)
+        return linear_double_axis(out, -2) if self.mode == "bilinear" else out
+
+
+class SpatialMean(nn.Module):
+    def forward(self, x):
+        return x.mean(dim=(-2, -1), keepdim=True)
+
+
+def replace_nondeterministic_modules(module):
+    counts = {"reflection1d": 0, "reflection2d": 0, "upsample": 0, "global_average": 0}
+
+    def visit(parent):
+        for name, child in list(parent.named_children()):
+            replacement = None
+            if isinstance(child, nn.ReflectionPad1d):
+                replacement = ReflectionPad1d(child.padding)
+                counts["reflection1d"] += 1
+            elif isinstance(child, nn.ReflectionPad2d):
+                replacement = ReflectionPad2d(child.padding)
+                counts["reflection2d"] += 1
+            elif isinstance(child, nn.Upsample) and child.mode in ("linear", "bilinear"):
+                if (
+                    child.size is not None
+                    or child.scale_factor not in (2, 2.0)
+                    or child.align_corners not in (None, False)
+                ):
+                    raise ValueError(
+                        "Only the current scale_factor=2, align_corners=False architecture is supported."
+                    )
+                replacement = LinearUpsample2x(child.mode)
+                counts["upsample"] += 1
+            elif isinstance(child, nn.AdaptiveAvgPool2d) and child.output_size in (1, (1, 1)):
+                replacement = SpatialMean()
+                counts["global_average"] += 1
+            if replacement is not None:
+                setattr(parent, name, replacement)
+            else:
+                visit(child)
+
+    visit(module)
+    return counts
+
+
+class FactorAlignment:
+    """Keep equivalent factor coordinates consistent across PnP iterations."""
+
+    def __init__(self):
+        self.previous = None
+
+    def reset(self):
+        self.previous = None
+
+    @torch.no_grad()
+    def __call__(self, spatial, spectral):
+        rank = spatial.shape[1]
+        current = spatial.reshape(rank, -1)
+        if self.previous is not None:
+            assert self.previous.shape == current.shape
+            cross = self.previous.double() @ current.double().T
+            left, _, right = torch.linalg.svd(cross, full_matrices=False)
+            rotation = (left @ right).to(current.dtype)
+            current = rotation @ current
+            spatial = current.reshape_as(spatial)
+            spectral = (rotation @ spectral.squeeze(0)).unsqueeze(0)
+        self.previous = current.detach().clone()
+        return spatial, spectral
 
 
 if __name__ == '__main__':
