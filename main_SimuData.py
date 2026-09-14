@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 
 #-----------------------Opti. Configuration -----------------------#
 parser = argparse.ArgumentParser(description="FactSD experiments", allow_abbrev=False)
-parser.add_argument('--iter_num',    default = 15,     type = int,                     help = "PnP iterations")
+parser.add_argument('--iter_num',    default = 12,     type = int,                     help = "PnP iterations")
 parser.add_argument('--rho',         default = 0.01,   type = float,                   help = "Initial PnP coupling")
 parser.add_argument('--LR_iter',     default = 800,    type = int,                     help = "Initial network-fitting epochs")
 parser.add_argument('--R_iter',      default = 400,    type = int,                     help = "Initial refinement epochs")
