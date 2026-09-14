@@ -6,6 +6,7 @@
 ##############################################################################
 
 import os
+from copy import deepcopy
 import torch
 import numpy as np
 from func import (
@@ -41,6 +42,10 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
     rho, lambda_R, rank = args.rho, args.lambda_R, args.rank
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
     truth_tensor = X_ori.permute(2, 0, 1).to(device) if X_ori is not None else None
+    metric_evaluator = (
+        final_metric.ReconstructionMetrics(X_ori.detach().cpu().numpy())
+        if X_ori is not None else None
+    )
 
     # ---------------- Residual-safeguard settings ---------------- #
     use_residual_safeguard = getattr(args, "residual_safeguard", True)
@@ -62,6 +67,11 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
         weight_path = "Results/model_weights.pth"
         if os.path.exists(weight_path):
             os.remove(weight_path)
+
+    # Preserve optional warm starts, but keep all subsequent checkpoints in memory.
+    checkpoint_state = {}
+    if os.path.exists("Results/model_weights.pth"):
+        checkpoint_state.update(torch.load("Results/model_weights.pth", map_location=device))
 
     # Factor coordinates are local to this reconstruction; no state crosses runs.
     power_iterations = getattr(args, "svd_power_iterations", 0)
@@ -98,15 +108,17 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
         # -------- Update l
         temp_l = x - u1
         temp_l = temp_l.permute(2, 0, 1).unsqueeze(0)
+        # Keep initialization here: skipping it changes the random-number sequence
+        # used by SVD and input perturbations, even when weights are overwritten.
         im_net, spec_net = low_rank_model_load(rank, args.num_C, spectral_encoding_levels)
         if getattr(args, "deterministic", False):
             for network in im_net + spec_net:
                 replace_nondeterministic_modules(network)
         iter_num, lambda_R = train_iter, lambda_R * 0.99
 
-        if os.path.exists("Results/model_weights.pth"):
-            im_net[0].load_state_dict(torch.load("Results/model_weights.pth")["im_net"])
-            spec_net[0].load_state_dict(torch.load("Results/model_weights.pth")["spec_net"])
+        if checkpoint_state:
+            im_net[0].load_state_dict(checkpoint_state["im_net"])
+            spec_net[0].load_state_dict(checkpoint_state["spec_net"])
             iter_num = R_iter
             R_iter = int(R_iter * 0.98)
             print("----------------------- Load model weights -----------------------")
@@ -134,6 +146,8 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
             args.ds,
             initializer=initializer,
             training_options=training_options,
+            checkpoint_state=checkpoint_state,
+            metric_evaluator=metric_evaluator,
         )
 
         l_raw = out.squeeze(0).permute(1, 2, 0).to(device)
@@ -159,12 +173,10 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
         observer = getattr(args, "_observer", None)
         if observer is not None:
             observer(it, x_rec, locals())
-        if X_ori is not None:
-            reference = X_ori.detach().cpu().numpy()
+        reconstruction = None
+        if metric_evaluator is not None:
             reconstruction = x_rec.detach().cpu().numpy()
-            r_psnr = final_metric.calculate_psnr(reference, reconstruction)
-            r_ssim = float(final_metric.calculate_ssim(reference, reconstruction))
-            r_sam = final_metric.calculate_sam(reference, reconstruction)
+            r_psnr, r_ssim, r_sam = metric_evaluator.evaluate(reconstruction)
             filename = f"K{it + 1}_PSNR_{r_psnr:.3f}_SSIM_{r_ssim:.3f}_SAM_{r_sam:.3f}.mat"
             print("Iter {}".format(it + 1), f"Recon PSNR: {r_psnr:.3f}",
                   f"Recon SSIM: {r_ssim:.3f}", f"Recon SAM: {r_sam:.3f}")
@@ -176,8 +188,10 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
         if save_path is not None and (
             getattr(args, "save_intermediate", True) or it + 1 == args.iter_num
         ):
+            if reconstruction is None:
+                reconstruction = x_rec.detach().cpu().numpy()
             sio.savemat(
-                os.path.join(save_path, filename), {"x_rec": x_rec.detach().cpu().numpy()}
+                os.path.join(save_path, filename), {"x_rec": reconstruction}
             )
             for old_name in os.listdir(save_path):
                 same_iteration = old_name == f"K{it + 1}.mat" or old_name.startswith(f"K{it + 1}_")
@@ -199,7 +213,13 @@ def Low_Rank_Decomposition_PnP(
     ds,
     initializer=None,
     training_options=None,
+    checkpoint_state=None,
+    metric_evaluator=None,
 ):
+    # Direct callers retain a single checkpoint file written after fitting.
+    # ADMM supplies its own dictionary, avoiding disk I/O throughout the run.
+    save_checkpoint = checkpoint_state is None
+    checkpoint_state = {} if checkpoint_state is None else checkpoint_state
     training_options = training_options or {}
     checkpoint_before_step = training_options.get("checkpoint_before_step", False)
     if type(checkpoint_before_step) is not bool:
@@ -207,19 +227,16 @@ def Low_Rank_Decomposition_PnP(
     initializer = initializer or svd_decomposition
     image_noise_std = training_options.get("image_noise_std", 1.0 / 30.0)
     spectral_noise_std = training_options.get("spectral_noise_std", 1.0 / 30.0)
-    loss_array = np.zeros(iter_num)
     best_loss = float("inf")
     loss_fn = torch.nn.L1Loss().to(device)
     loss_l2 = torch.nn.MSELoss().to(device)
     _, Band, H, W = temp_l.shape
-    mean_temp_l = torch.mean(temp_l, dim=1, keepdim=True).repeat(1, temp_l.shape[1], 1, 1)
+    mean_temp_l = torch.mean(temp_l, dim=1, keepdim=True)
     spectral_diff = temp_l - mean_temp_l
     if mixed:
         if ds == 1:
             noisy_data = temp_l
-        mean_noisy_data = torch.mean(noisy_data, dim=1, keepdim=True).repeat(
-            1, noisy_data.shape[1], 1, 1
-        )
+        mean_noisy_data = torch.mean(noisy_data, dim=1, keepdim=True)
         spectral_diff_noisy = noisy_data - mean_noisy_data
         im_input, spec_input = initializer(spectral_diff_noisy, rank)
     else:
@@ -240,6 +257,10 @@ def Low_Rank_Decomposition_PnP(
     lambda_pe = get_lambda_encoding(Band, L=training_options.get("spectral_encoding_levels", 6)).to(
         device
     )
+    if metric_evaluator is None and truth_tensor is not None and iter_num >= 200:
+        metric_evaluator = final_metric.ReconstructionMetrics(
+            truth_tensor.squeeze(0).permute(1, 2, 0).detach().cpu().numpy()
+        )
 
     for idx in range(iter_num):
         im_input_perturbed = im_input + im_input_temp.normal_() * image_noise_std
@@ -267,27 +288,28 @@ def Low_Rank_Decomposition_PnP(
             model_out0 = model_out0 + mean_temp_l
 
         loss = loss_ + lambda_R * (loss_1)
-        loss_array[idx] = loss.item()
 
         optimizer.zero_grad()
         loss.backward()
         if not checkpoint_before_step:
             optimizer.step()
 
-        if loss_.item() < best_loss:
-            best_loss = loss_.item()
+        fitting_loss = loss_.item()
+        if fitting_loss < best_loss:
+            best_loss = fitting_loss
             best_hs_recon = model_out0.detach()
-            torch.save(
-                {"im_net": im_net[0].state_dict(), "spec_net": spec_net[0].state_dict()},
-                "Results/model_weights.pth",
-            )
+            # state_dict tensors alias live weights/buffers; copy them so later
+            # optimizer steps and BatchNorm updates cannot change this snapshot.
+            checkpoint_state.update(deepcopy({
+                "im_net": im_net[0].state_dict(),
+                "spec_net": spec_net[0].state_dict(),
+            }))
 
         if checkpoint_before_step:
             optimizer.step()
 
-        if (idx + 1) % 200 == 0 and truth_tensor is not None:
-            SAM = final_metric.calculate_sam(
-                truth_tensor.squeeze(0).permute(1, 2, 0).detach().cpu().numpy(),
+        if (idx + 1) % 200 == 0 and metric_evaluator is not None:
+            SAM = metric_evaluator.sam(
                 model_out0.squeeze(0).permute(1, 2, 0).detach().cpu().numpy(),
             )
             print(
@@ -296,5 +318,7 @@ def Low_Rank_Decomposition_PnP(
                 )
             )
 
+    if save_checkpoint:
+        torch.save(checkpoint_state, "Results/model_weights.pth")
     print("----------------------------------------------")
     return best_hs_recon, best_loss

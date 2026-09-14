@@ -246,7 +246,15 @@ main([
 ])
 ```
 
-`run_case()` returns the final reconstruction tensor for a single experiment. For simulated data it accepts a `settings` dictionary; for real data it accepts the parsed `args` object. Both manage a temporary directory for network weights and restore the working directory after optimization.
+`run_case()` returns the final reconstruction tensor for a single experiment. For simulated data it accepts a `settings` dictionary; for real data it accepts the parsed `args` object. Both isolate the working directory during optimization and restore it afterward. Best network weights are copied into memory and reused across PnP iterations without checkpoint file reads or writes during a normal run.
+
+The optimizer broadcasts the mean band image instead of copying it across every band. Evaluation caches the normalized reference, normalizes each reconstruction once for PSNR/SSIM/SAM, and computes SAM in vectorized chunks. Metric definitions and existing zero-spectrum behavior are retained; SAM can differ by floating-point roundoff. Network initialization order, optimizer resets, and `checkpoint_before_step` settings are preserved to keep the reconstruction's random-number sequence unchanged.
+
+Run the lightweight regression tests with:
+
+```bash
+python -B -m unittest discover -s tests -v
+```
 
 <a id="real-raman-data"></a>
 
@@ -302,7 +310,7 @@ Results/<dataset>/<noisy_variable>/
 | `K<iter_num>_PSNR_..._SSIM_..._SAM_....mat` | Final PnP reconstruction. |
 | `x_rec` | Reconstruction array in `H × W × B` order, stored in every MAT file. |
 
-Both entry scripts use a temporary working directory for network checkpoints and remove it when the run exits. Only reconstruction MAT files are written to the chosen result directory. Simulated outputs use `Results/<dataset>/<noisy_variable>/`; real-data outputs use `Results/<dataset>/`. `--output-dir` overrides these defaults; when running several datasets, each receives its own subdirectory.
+Both entry scripts use a temporary working directory for run isolation and remove it when the run exits. Network checkpoints remain in memory; only reconstruction MAT files are written to the chosen result directory. Simulated outputs use `Results/<dataset>/<noisy_variable>/`; real-data outputs use `Results/<dataset>/`. `--output-dir` overrides these defaults; when running several datasets, each receives its own subdirectory.
 
 Without a reference in simulated runs, filenames are `K<n>.mat`. Re-running a scene replaces the saved files for each completed iteration. After a successful simulated run, the entry also removes iteration files outside the requested range. The real-data entry does not perform that extra cleanup. In simulated settings, `save_intermediate=False` saves only the final iteration. Unrelated files in an existing output directory are not removed.
 
@@ -382,7 +390,7 @@ Both entry scripts create their output directories. Preserve `Results/metric.py`
 <details>
 <summary><strong>🔄 A checkpoint has incompatible tensor shapes</strong></summary>
 
-Both entry scripts isolate network weights in a temporary working directory. Direct calls to `ADMM_Iter()` use `Results/model_weights.pth` relative to the current directory: create `Results/`, start with compatible or fresh weights, and use separate processes and working directories for concurrent experiments.
+Both entry scripts isolate each run in a temporary working directory. A direct call to `ADMM_Iter()` can load an existing `Results/model_weights.pth` once when `reset_model_weights=False`; later checkpoints stay in memory and are not exported to that file. Set `reset_model_weights=True` to remove an old file and start fresh. Direct calls to `Low_Rank_Decomposition_PnP()` without a `checkpoint_state` dictionary retain file output, writing the best checkpoint once at the end of fitting; create `Results/` first. Use separate processes and working directories for concurrent entry-script experiments.
 
 </details>
 
