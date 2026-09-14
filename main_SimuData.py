@@ -30,7 +30,7 @@ parser.add_argument('--seed',        default = 1234,   type = int,              
 parser.set_defaults(
     data_name='PS_ball_data', noisy_type='Noisy_RHSI_20',
     reset_model_weights=True, deterministic=True, residual_safeguard=True,
-    save_intermediate=True, align_factors=True,
+    save_intermediate=False, align_factors=True,
     spectral_encoding_levels=6, checkpoint_before_step=False,
 )
 # Optional command-line selection; numeric values explicitly supplied here take priority.
@@ -84,11 +84,11 @@ def run_case(data_name, input_key, settings, data_dir, output, case_id=None, con
             )
         finally:
             os.chdir(previous_directory)
-    saved_iterations = range(1, args.iter_num + 1) if settings.get("save_intermediate", True) else (args.iter_num,)
-    for path in output.glob("K*.mat"):
-        iteration = path.stem.split("_", 1)[0][1:]
-        if iteration.isdigit() and int(iteration) not in saved_iterations:
-            path.unlink()
+    if settings.get("save_intermediate", False):
+        for path in output.glob("K*.mat"):
+            iteration = path.stem.split("_", 1)[0][1:]
+            if iteration.isdigit() and int(iteration) not in range(1, args.iter_num + 1):
+                path.unlink()
     final_path = next(output.glob(f"K{args.iter_num}_*.mat"), output / f"K{args.iter_num}.mat")
     print("Saved:", final_path, flush=True)
     return result

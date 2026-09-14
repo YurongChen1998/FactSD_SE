@@ -6,6 +6,7 @@
 ##############################################################################
 
 import os
+import re
 from copy import deepcopy
 import torch
 import numpy as np
@@ -41,6 +42,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
     s = torch.zeros_like(l).to(device)
     rho, lambda_R, rank = args.rho, args.lambda_R, args.rank
     iter_num, train_iter, R_iter = args.iter_num, args.LR_iter, args.R_iter
+    save_intermediate = getattr(args, "save_intermediate", False)
     truth_tensor = X_ori.permute(2, 0, 1).to(device) if X_ori is not None else None
     metric_evaluator = (
         final_metric.ReconstructionMetrics(X_ori.detach().cpu().numpy())
@@ -186,7 +188,7 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
         rho = rho * 1.2
 
         if save_path is not None and (
-            getattr(args, "save_intermediate", True) or it + 1 == args.iter_num
+            save_intermediate or it + 1 == args.iter_num
         ):
             if reconstruction is None:
                 reconstruction = x_rec.detach().cpu().numpy()
@@ -195,7 +197,11 @@ def ADMM_Iter(noisy_data, X_ori, args, index=None, save_path=None):
             )
             for old_name in os.listdir(save_path):
                 same_iteration = old_name == f"K{it + 1}.mat" or old_name.startswith(f"K{it + 1}_")
-                if same_iteration and old_name.endswith(".mat") and old_name != filename:
+                # Prune previous iteration outputs only after the final save succeeds.
+                iteration_file = re.fullmatch(
+                    r"K[0-9]+(?:_PSNR_[^_]+_SSIM_[^_]+_SAM_[^_]+)?\.mat", old_name
+                )
+                if iteration_file and (same_iteration or not save_intermediate) and old_name != filename:
                     os.remove(os.path.join(save_path, old_name))
     return x_rec
 

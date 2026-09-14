@@ -27,6 +27,7 @@ parser.add_argument('--ds',          default = 0,      type = int,   choices = (
 parser.add_argument('--safeguard_q',  default = 0.99,   type = float,                   help = "Safeguard decay factor")
 parser.add_argument('--data-dir',                      type = Path,                    help = "Override dataset_dir")
 parser.add_argument('--output-dir',                    type = Path,                    help = "Output directory")
+parser.set_defaults(save_intermediate=False)
 
 # ------------------------ Data Configuration ----------------------- #
 dataset_dir = './Dataset/'

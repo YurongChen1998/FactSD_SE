@@ -41,7 +41,7 @@ Repeat for each PnP iteration:
     4. Fit R1DNet, reusing weights after the first iteration
     5. Multiply learned factors and restore the mean image
     6. Apply the residual safeguard and update the dual variable
-    7. Evaluate against the reference if available, and save the iteration
+    7. Evaluate against the reference if available; save only the final iteration
     ↓
 Return the final PnP reconstruction
 ```
@@ -177,7 +177,7 @@ This selects `PS_ball_data.mat` → `Noisy_RHSI_20` using the defaults in the ma
 | `seed` | `1234` | NumPy and PyTorch random seed |
 | `mixed` / `ds` | `0` / `0` | Mixed-noise fitting / row subsampling |
 
-The default simulated experiment also enables deterministic operations, factor alignment, fresh weights and intermediate saving. Spectral encoding uses six levels. `rho`, `lambda_R` and refinement epoch counts evolve inside the optimizer; the table lists their initial values.
+The default simulated experiment also enables deterministic operations, factor alignment and fresh weights. Only the final reconstruction is saved (`save_intermediate=False`). Spectral encoding uses six levels. `rho`, `lambda_R` and refinement epoch counts evolve inside the optimizer; the table lists their initial values.
 
 ### 🎯 Select an observation or YAML preset
 
@@ -294,13 +294,10 @@ The real-data entry sets the NumPy seed to 1234. It does not currently set a PyT
 
 ## 💾 Outputs
 
-With `save_intermediate=True`, every PnP reconstruction is saved directly in the observation directory:
+Both entry scripts and all YAML presets default to `save_intermediate=False`: only the final PnP reconstruction is written to the observation directory.
 
 ```text
 Results/<dataset>/<noisy_variable>/
-├── K1_PSNR_<value>_SSIM_<value>_SAM_<value>.mat
-├── K2_PSNR_<value>_SSIM_<value>_SAM_<value>.mat
-├── ...
 └── K<iter_num>_PSNR_<value>_SSIM_<value>_SAM_<value>.mat
 ```
 
@@ -312,9 +309,9 @@ Results/<dataset>/<noisy_variable>/
 
 Both entry scripts use a temporary working directory for run isolation and remove it when the run exits. Network checkpoints remain in memory; only reconstruction MAT files are written to the chosen result directory. Simulated outputs use `Results/<dataset>/<noisy_variable>/`; real-data outputs use `Results/<dataset>/`. `--output-dir` overrides these defaults; when running several datasets, each receives its own subdirectory.
 
-Without a reference in simulated runs, filenames are `K<n>.mat`. Re-running a scene replaces the saved files for each completed iteration. After a successful simulated run, the entry also removes iteration files outside the requested range. The real-data entry does not perform that extra cleanup. In simulated settings, `save_intermediate=False` saves only the final iteration. Unrelated files in an existing output directory are not removed.
+Without a reference in simulated runs, the final filename is `K<iter_num>.mat`. After the final MAT write succeeds, both entry scripts remove previous `K<n>.mat` and `K<n>_PSNR_..._SSIM_..._SAM_....mat` iteration outputs from that output directory, leaving only the new final result. Other filenames are retained. Earlier results are not pruned if the final write fails. Use a separate output directory to retain a previous experiment.
 
-The returned reconstruction is the final PnP iteration. To compare earlier iterations, evaluate their saved MAT files.
+The returned reconstruction is the final PnP iteration. Per-iteration console metrics are still computed; only intermediate MAT writes are skipped. For debugging, explicitly set `save_intermediate=True` in the selected YAML preset or programmatic settings to retain every iteration again.
 
 <a id="evaluation"></a>
 

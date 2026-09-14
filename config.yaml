@@ -15,7 +15,7 @@ datasets:
       deterministic: true
       residual_safeguard: true
       safeguard_q: 0.99
-      save_intermediate: true
+      save_intermediate: false
       align_factors: false
       spectral_encoding_levels: 6
       checkpoint_before_step: false
@@ -84,7 +84,7 @@ datasets:
       deterministic: true
       residual_safeguard: true
       safeguard_q: 0.999
-      save_intermediate: true
+      save_intermediate: false
       align_factors: false
       spectral_encoding_levels: 6
       checkpoint_before_step: false
@@ -152,7 +152,7 @@ datasets:
       deterministic: true
       residual_safeguard: true
       safeguard_q: 0.999
-      save_intermediate: true
+      save_intermediate: false
       align_factors: false
       spectral_encoding_levels: 6
       checkpoint_before_step: false
