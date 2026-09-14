@@ -42,7 +42,7 @@ parser.add_argument('--output-dir',                    type = Path,             
 # ------------------------ Data Configuration ----------------------- #
 dataset_dir = './Dataset/'
 data_list = ['PS_ball_data']
-noisy_type = 'Noisy_RHSI_20'
+noisy_type = 'Gaussian_Noisy_RHSI_20'
 
 
 def run_case(data_name, input_key, settings, data_dir, output, case_id=None, config_path=None):

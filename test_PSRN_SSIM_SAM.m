@@ -3,8 +3,8 @@ load('./Dataset/PS_ball_data.mat');
 clear Gaussian_Noisy_RHSI_20; clear Gaussian_Noisy_RHSI_30; clear Gaussian_Noisy_RHSI_40;
 clear Noisy_RHSI_20; clear Noisy_RHSI_30; clear Noisy_RHSI_40;
 
-res_folder = './Results/PS_ball_data';
-res_files = dir(fullfile(res_folder, 'K11*.mat'));
+res_folder = './Results/PS_ball_data/Gaussian_Noisy_RHSI_20';
+res_files = dir(fullfile(res_folder, 'K*.mat'));
 assert(~isempty(res_files), 'Cannot fine K11* MAT file');
 res_data = load(fullfile(res_folder, res_files.name));
 R_hsi = res_data.x_rec;
