@@ -402,18 +402,18 @@ The entry scripts use `scipy.io.loadmat`. Supply a compatible non-HDF5 MAT file,
 
 ## 📖 Citation
 
-Publication details will be added when available.
+Yurong Chen, Yaonan Wang, Xingjian Liu, Ming-Ming Cheng, and Hui Zhang. “Adaptive Factorization of Spectral Differences for Raman Hyperspectral Image Restoration.” *IEEE Transactions on Pattern Analysis and Machine Intelligence*, early access, 2026. [DOI: 10.1109/TPAMI.2026.3758089](https://doi.org/10.1109/TPAMI.2026.3758089)
 
 ```bibtex
-@misc{factsd_code,
-  title        = {{FactSD}},
-  howpublished = {\url{https://github.com/YurongChen1998/FactSD_SE}},
-  note         = {Research code accompanying "Adaptive Factorization of Spectral Differences for Raman Hyperspectral Image Restoration"}
+@article{chen2026factsd,
+  author  = {Chen, Yurong and Wang, Yaonan and Liu, Xingjian and Cheng, Ming-Ming and Zhang, Hui},
+  title   = {Adaptive Factorization of Spectral Differences for {Raman} Hyperspectral Image Restoration},
+  journal = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  year    = {2026},
+  pages   = {1--18},
+  doi     = {10.1109/TPAMI.2026.3758089}
 }
 ```
-
-<!-- Maintainer: replace the repository reference with the full paper citation
-     once the author list, venue/year, and DOI or arXiv link are available. -->
 
 <a id="contact"></a>
 
